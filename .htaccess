@@ -2,6 +2,10 @@ RewriteOptions inherit
 RewriteEngine on
 RewriteBase /
 
+# Transmet le header Authorization à PHP (Basic Auth de /dav)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
 <files .htaccess>
     order allow,deny
     deny from all
