@@ -17,8 +17,10 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
  * pattern CrTaxReportService already uses for the fiscal report.
  *
  * Business rules below are ported as-is from the JS originals (kept in one place now instead of two):
- * - "Dispo" (EUR cash running total): Vente +totalReal, Depot +total, Achat -total, Retrait -totalReal,
- *   Recuperation/Stacking -> bonus only (no Dispo effect), Transfert/ACategoriser -> no effect.
+ * - "Dispo" (EUR cash running total) = the EUR balance of the validity check below, i.e. only legs where
+ *   EUR is actually the coin moved, in token quantities (EUR fromCoin debits fromNbToken, EUR toCoin
+ *   credits toNbToken). Crypto-to-crypto swaps don't touch it, and it doesn't rely on totalReal (which can
+ *   be 0 or fee-adjusted on imports) — so it always matches the EUR coin ledger.
  * - Holdings (replayHoldings, valuation-oriented, EUR untracked): Achat +toCoin (and -fromCoin when paid
  *   in crypto rather than EUR); Vente -fromCoin (+toCoin
  *   too if toCoin isn't EUR, i.e. a crypto-to-crypto swap); Depot/Retrait only move the balance if the
@@ -60,10 +62,7 @@ class CrTradeReplayService
         // dispo/cumDepot/cumRetrait/cumBonus are ALL-TIME running totals (since account inception, not
         // year-scoped) — TradesList.jsx's per-month header shows these four cumulative figures (as of
         // the end of that month), separate from $statsByYear below which is scoped to a single year for
-        // the stat cards. Vente/Depot/Achat's dispo effect uses getTotalReal() (the real, fee-affected
-        // amount actually received/credited/paid); Retrait's dispo effect is the one exception and uses
-        // getTotal() (the fee-free reference) instead — a deliberate asymmetry, not a bug.
-        $dispo = 0.0;
+        // the stat cards. dispo is read from the EUR balance checkValidity maintains (see class docblock).
         $cumDepot = 0.0;
         $cumRetrait = 0.0;
         $cumBonus = 0.0;
@@ -80,6 +79,7 @@ class CrTradeReplayService
             }
 
             $invalid = $this->checkValidity($trade, $validityBalances);
+            $dispo = round($validityBalances['EUR'] ?? 0.0, 2);
             if ($invalid !== null) {
                 // The first impossible row of an episode is the cause; the rest are just its knock-on effect.
                 $invalid['root'] = in_array($trade->getId(), $rootIds, true);
@@ -87,22 +87,18 @@ class CrTradeReplayService
 
             switch ($trade->getType()) {
                 case TypeType::Vente:
-                    $dispo += $trade->getTotalReal();
                     $statsByYear[$tradeYear]['vente'] += $trade->getTotal();
                     $statsByYear[$tradeYear]['venteCount']++;
                     break;
                 case TypeType::Depot:
-                    $dispo += $trade->getTotalReal();
                     $cumDepot += $trade->getTotal();
                     $statsByYear[$tradeYear]['depot'] += $trade->getTotal();
                     break;
                 case TypeType::Achat:
-                    $dispo -= $trade->getTotalReal();
                     $statsByYear[$tradeYear]['achat'] += $trade->getTotal();
                     $statsByYear[$tradeYear]['achatCount']++;
                     break;
                 case TypeType::Retrait:
-                    $dispo -= $trade->getTotal();
                     $cumRetrait += $trade->getTotalReal();
                     $statsByYear[$tradeYear]['retrait'] += $trade->getTotalReal();
                     break;
@@ -116,7 +112,6 @@ class CrTradeReplayService
             }
 
             $statsByYear[$tradeYear]['count']++;
-            $dispo = round($dispo, 2);
             $cumDepot = round($cumDepot, 2);
             $cumRetrait = round($cumRetrait, 2);
             $cumBonus = round($cumBonus, 2);
@@ -236,7 +231,8 @@ class CrTradeReplayService
     /**
      * Every trade touching $coin (as fromCoin or toCoin), chronological, with the coin's running balance
      * after it under the checkValidity rules — the same balance that drives the red rows and findIssues().
-     * Read-only view for analysis (MCP), so an AI can see exactly where and why a coin goes negative.
+     * Read-only view for analysis (MCP + "Cryptos restantes" detail). For any non-EUR coin this balance
+     * equals the applyHolding one (the two rule sets only differ on EUR legs), so it ends on the holding.
      *
      * @return list<array<string, mixed>>
      */
@@ -289,10 +285,122 @@ class CrTradeReplayService
             }
         }
 
+        $replay = $this->replayHoldings($trades);
+        $basis = $this->costBasisByCoin($trades);
+        foreach ($replay['holdings'] as &$holding) {
+            $b = $basis[$holding['coin']] ?? ['quantity' => 0.0, 'cost' => 0.0, 'unpriced' => 0];
+            $holding += $this->sellTargets($b) + ['unpriced' => $b['unpriced']];
+        }
+        unset($holding);
+
         return [
-            ...$this->replayHoldings($trades),
+            ...$replay,
             'netInvested' => ['depot' => round($netDepot, 2), 'retrait' => round($netRetrait, 2)],
         ];
+    }
+
+    /** Gains shown on "Cryptos restantes": 0 = break-even (average cost), then +10/20/30 %. */
+    private const TARGET_GAINS = [0, 10, 20, 30];
+
+    /**
+     * Weighted average cost of what's left of each coin (same quantity rules as applyHolding):
+     * - Achat/Vente bringing the coin in add getTotal() (EUR, fee included) to its cost;
+     * - any token leaving (sold, used to pay, withdrawn) takes its share of the cost with it, so selling
+     *   doesn't move the average cost of the tokens left;
+     * - a withdrawal's cost is kept "in transit" and handed to the next deposit of that coin (transfer
+     *   between two platforms), whatever is never deposited back is gone (external wallet, lost);
+     * - rewards (Stacking/Récupération) and deposits beyond what was in transit come at no cost.
+     *
+     * @param CrTrade[] $trades chronological
+     * @return array<string, array{quantity: float, cost: float, unpriced: int}>
+     */
+    private function costBasisByCoin(array $trades): array
+    {
+        $book = [];
+        $in = function (?string $coin, ?float $qty, float $cost, bool $unpriced = false) use (&$book): void {
+            if (!$coin || $coin === 'EUR' || !$qty) {
+                return;
+            }
+            $book[$coin] ??= ['quantity' => 0.0, 'cost' => 0.0, 'unpriced' => 0, 'transitQty' => 0.0, 'transitCost' => 0.0];
+            $book[$coin]['quantity'] += $qty;
+            $book[$coin]['cost'] += $cost;
+            $book[$coin]['unpriced'] += $unpriced ? 1 : 0;
+        };
+        // Removes $qty at the average cost, returns the cost it carried away.
+        $out = function (?string $coin, ?float $qty) use (&$book): float {
+            if (!$coin || $coin === 'EUR' || !$qty || !isset($book[$coin])) {
+                return 0.0;
+            }
+            $b = &$book[$coin];
+            $share = $b['quantity'] > 0 ? min(1.0, $qty / $b['quantity']) : 0.0;
+            $cost = $b['cost'] * $share;
+            $b['cost'] -= $cost;
+            $b['quantity'] -= $qty;
+            if ($b['quantity'] <= self::DEFICIT_EPSILON) {
+                $b['cost'] = 0.0;
+            }
+
+            return $cost;
+        };
+
+        foreach ($trades as $trade) {
+            $from = $trade->getFromCoin();
+            $to = $trade->getToCoin();
+            switch ($trade->getType()) {
+                case TypeType::Achat:
+                case TypeType::Vente:
+                    $out($from, $trade->getFromNbToken());
+                    $in($to, $trade->getToNbToken(), (float) $trade->getTotal(), (float) $trade->getTotal() == 0.0);
+                    break;
+                case TypeType::Retrait:
+                    if ($from && $from !== 'EUR') {
+                        $cost = $out($from, $trade->getFromNbToken());
+                        $book[$from]['transitQty'] += (float) $trade->getFromNbToken();
+                        $book[$from]['transitCost'] += $cost;
+                    }
+                    break;
+                case TypeType::Depot:
+                    if ($to && $to !== 'EUR') {
+                        $qty = (float) $trade->getToNbToken();
+                        $t = $book[$to] ?? null;
+                        $cost = 0.0;
+                        if ($t !== null && $t['transitQty'] > 0) {
+                            $taken = min($qty, $t['transitQty']);
+                            $cost = $t['transitCost'] * $taken / $t['transitQty'];
+                            $book[$to]['transitQty'] -= $taken;
+                            $book[$to]['transitCost'] -= $cost;
+                        }
+                        $in($to, $qty, $cost);
+                    }
+                    break;
+                case TypeType::Recuperation:
+                case TypeType::Stacking:
+                    $in($from, $trade->getFromNbToken(), 0.0);
+                    break;
+            }
+        }
+
+        return array_map(fn (array $b) => ['quantity' => $b['quantity'], 'cost' => max(0.0, $b['cost']), 'unpriced' => $b['unpriced']], $book);
+    }
+
+    /**
+     * Sell prices for the tokens left: average cost per token (= break-even) and +x % on it, with the
+     * matching gain in euros on those tokens. Prices null when the tokens cost nothing (rewards only).
+     *
+     * @param array{quantity: float, cost: float} $basis
+     */
+    public function sellTargets(array $basis): array
+    {
+        // Below a cent, it's float residue of the proportional removals, not money paid.
+        $unitCost = $basis['quantity'] > 0 && $basis['cost'] >= 0.01 ? $basis['cost'] / $basis['quantity'] : null;
+        $targets = [];
+        $gains = [];
+        foreach (self::TARGET_GAINS as $gain) {
+            $targets[$gain] = $unitCost !== null ? $unitCost * (1 + $gain / 100) : null;
+            $gains[$gain] = round($basis['cost'] * $gain / 100, 2);
+        }
+
+        return ['cost' => round($basis['cost'], 2), 'unitCost' => $unitCost, 'targets' => $targets, 'gains' => $gains];
     }
 
     /**

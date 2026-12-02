@@ -48,6 +48,8 @@ class CryptoImportService
         private readonly CrImportLogRepository $importLogRepository,
         private readonly ValidatorService $validator,
         private readonly EntityManagerInterface $entityManager,
+        private readonly CrPriceService $priceService,
+        private readonly CrCoinIconService $iconService,
         private readonly string $privateDirectory,
     ) {
         $this->parsers = [
@@ -100,8 +102,10 @@ class CryptoImportService
             $imported += $result['imported'];
             $duplicates += $result['duplicates'];
             $errors = array_merge($errors, $result['errors']);
+            $newTrades = array_merge($newTrades ?? [], $result['trades']);
         }
 
+        $this->fillMissingValues($newTrades ?? []);
         $this->entityManager->flush();
 
         if ($extractedDir !== null) {
@@ -130,6 +134,7 @@ class CryptoImportService
         $result = $this->persistParsedTrades($user, $source, $parsedTrades, $existingIds, $source);
         $this->logImport($user, $source, 'api', null, $result);
 
+        $this->fillMissingValues($result['trades']);
         $this->entityManager->flush();
 
         return [
@@ -149,6 +154,7 @@ class CryptoImportService
         $imported = 0;
         $duplicates = 0;
         $errors = [];
+        $trades = [];
 
         foreach ($parsedTrades as $data) {
             if (isset($existingIds[$data['importedId']])) {
@@ -188,9 +194,38 @@ class CryptoImportService
             $this->tradeRepository->save($trade);
             $existingIds[$data['importedId']] = true;
             $imported++;
+            $trades[] = $trade;
         }
 
-        return ['imported' => $imported, 'duplicates' => $duplicates, 'errors' => $errors];
+        return ['imported' => $imported, 'duplicates' => $duplicates, 'errors' => $errors, 'trades' => $trades];
+    }
+
+    /**
+     * Fills what the exchange export left empty on the just-imported trades (prices, totalReal — see
+     * CrPriceService::fillMissingValues). Binance daily prices of the imported coins are refreshed first
+     * (incremental, only the days not cached yet), and their icons stored.
+     *
+     * @param CrTrade[] $trades
+     */
+    private function fillMissingValues(array $trades): void
+    {
+        $firstDates = [];
+        foreach ($trades as $trade) {
+            foreach ([$trade->getFromCoin(), $trade->getToCoin()] as $coin) {
+                $coin = strtoupper((string) $coin);
+                if ($coin !== '' && (!isset($firstDates[$coin]) || $trade->getTradeAt() < $firstDates[$coin])) {
+                    $firstDates[$coin] = $trade->getTradeAt();
+                }
+            }
+        }
+        foreach ($firstDates as $coin => $from) {
+            $this->priceService->importDailyHistory($coin, $from);
+            $this->iconService->download($coin); // no-op when the icon is already stored
+        }
+
+        foreach ($trades as $trade) {
+            $this->priceService->fillMissingValues($trade);
+        }
     }
 
     /**
