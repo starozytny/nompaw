@@ -28,6 +28,10 @@ security:
             pattern: ^/mcp$
             stateless: true
             jwt: ~
+        dav:
+            # WebDAV : l'authentification Basic est faite par sabre/dav (mot de passe d'application), pas par Symfony.
+            pattern: ^/dav
+            security: false
         main:
             lazy: true
             provider: app_user_provider
