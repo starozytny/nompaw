@@ -12,12 +12,12 @@ export const PHASES = [
 	{
 		id: 'p3', label: 'Phase 3 — Base & vitesse (déc–jan)',
 		introLead: 'Priorités Phase 3 (30 nov → 31 jan) :',
-		introRest: "récupérer du trail, puis faire passer le 10 km de ≈ 1h02 vers ≈ 59 min. Tests : 5 km le 20 déc, 10 km le 24 jan. Semaine 12 allégée (fêtes). Option dès le 7 déc : footing EF de 30' le mardi midi.",
+		introRest: "récupérer du trail, puis faire passer le 10 km de ≈ 1h02 vers ≈ 59 min. Reprise après maladie en S9–S10 (sans intensité). Tests : 5 km le 3 jan, 10 km le 24 jan. Semaine 12 allégée (fêtes). Option dès le 7 déc : footing EF de 30' le mardi midi.",
 	},
 	{
 		id: 'p4', label: 'Phase 4 — Semi (fév–mars)',
 		introLead: 'Priorités Phase 4 (1er fév → 14 mars) :',
-		introRest: "tenir l'allure semi (6:09/km) longtemps. Test décisif le 21 février, pic de volume en semaine 20 (33 km), puis affûtage sur 2 semaines. Aucune accélération avant le km 16 le jour J.",
+		introRest: "tenir l'allure semi (6:09/km) longtemps. Test décisif le 21 février, pic de volume en semaine 20 (≈ 30 km, avec le trail Gardanne › Aix de 12 km le 28 février), puis affûtage sur 2 semaines. Aucune accélération avant le km 16 le jour J.",
 	},
 	{
 		id: 'p5', label: 'Phase 5 — Trail 28 km (mars–mai)',

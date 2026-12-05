@@ -33,7 +33,7 @@ export const ZONES = [
 
 export const PACE_PROGRESSION = [
 	{ tenK: '1h02 (départ)', ef: '7:20–7:50', seu: '6:17–6:22', int: '5:52–5:57', as: '6:27', semi: '≈ 2h16', when: "Dès maintenant (ton niveau d'avril, moins l'arrêt de l'été)" },
-	{ tenK: '59:00 (objectif 2h10)', ef: '7:05–7:35', seu: '5:59–6:04', int: '5:34–5:39', as: '6:09', semi: '≈ 2h10', when: 'Test 5 km ≤ 28:30 le 20 déc, ou test 10 km ≤ 59:30', highlight: true },
+	{ tenK: '59:00 (objectif 2h10)', ef: '7:05–7:35', seu: '5:59–6:04', int: '5:34–5:39', as: '6:09', semi: '≈ 2h10', when: 'Test 5 km ≤ 28:30 le 3 jan, ou test 10 km ≤ 59:30', highlight: true },
 	{ tenK: '57:00 (objectif 2h05)', ef: '6:50–7:20', seu: '5:47–5:52', int: '5:22–5:27', as: '5:57', semi: '≈ 2h05', when: 'Seulement si le test du 21 fév est ≤ 57:30' },
 ]
 
