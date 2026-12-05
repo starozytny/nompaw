@@ -81,15 +81,6 @@ Each section has its own Webpack Encore entries (see `webpack.config.js`), one p
 
 Import aliases (defined in both `webpack.config.js` and `jsconfig.json`, keep them in sync) include `@commonFolder`, `@commonFunctions`, `@commonHooks`, `@appFolder`, `@adminPages`, `@userPages`, `@userFunctions`, `@tailwindFolder`/`@tailwindComponents`/`@tailwindFunctions`, `@shadcnComponents`, `@publicFolder`. `tsconfig.json` additionally defines `@/*` → project root for shadcn tooling. `components.json` configures the shadcn CLI (components live under `assets/theme/shadcn/js/components`, aliased as `@shadcnComponents`).
 
-### Design system
-
-Source of truth for all UI work: `design-system/nompaw/MASTER.md` (Minimalism / Swiss Style, high density, WCAG AA). Read it before touching UI. Key rules:
-- Evolve the existing shadcn zinc tokens in `assets/theme/tailwind/css/app.scss`; do not swap the palette.
-- Bright `--cat-*` / `--status-*` tokens are for fills, bars and charts only; any **text or number** uses the `--cat-*-text` / `--status-good-text` variants (AA-safe). Never convey state by colour alone.
-- Dense scale: 13px body, 36px table rows, 32px controls, `tabular-nums` right-aligned figures, no shadows on cards, `--radius: 0.375rem`.
-- Data tables use `@shadcnComponents/ui/table` (`Table`, `TableHead numeric`, `TableCell numeric`). Still to add: `form`, `checkbox`, `switch`, `radio-group`, `toggle-group`, `pagination`.
-- Don't rewrite legacy `assets/theme/tailwind/js/components/Elements/*`; migrate a screen when you touch it.
-
 ### Security
 
 - `main` firewall: form login (`app_login`/`app_logout`), CSRF-protected, plus custom OAuth authenticators for Google and Facebook (`src/Security/`), backed by `App\EventListener\SecurityListener`.
