@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 
+import { isPrivate, MASK } from "@commonHooks/privacy";
 import axios from "axios";
 import Routing from '@publicFolder/bundles/fosjsrouting/js/router.min.js';
 
@@ -97,8 +98,8 @@ export function HoldingsTab ({ refreshSignal }) {
 }
 
 const fmt = (n) => Number(n.toFixed(8)).toLocaleString('fr-FR', { maximumFractionDigits: 8 });
-const fmtEur = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-const fmtEur2 = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+const fmtEur = (n) => isPrivate() ? `${MASK} €` : n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const fmtEur2 = (n) => isPrivate() ? `${MASK} €` : n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 // Token prices range from 0.00001 € to 80 000 €: cents above 1 €, 4 significant digits below.
 const fmtPrice = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', ...(n >= 1 ? { maximumFractionDigits: 2 } : { maximumSignificantDigits: 4 }) });
 

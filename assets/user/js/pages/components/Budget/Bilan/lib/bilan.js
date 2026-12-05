@@ -2,7 +2,7 @@ import Sanitaze from "@commonFunctions/sanitaze";
 
 import { monthFr, dateFr } from "@userPages/Budget/Bilan/lib/format";
 
-const eur = (v) => Sanitaze.toFormatCurrency(v || 0);
+const eur = (v) => Sanitaze.toFormatCurrency(v || 0, false, true);
 
 /**
  * Sums item prices by category for one TypeType value (0=Expense, 1=Income, 2=Saving), across every

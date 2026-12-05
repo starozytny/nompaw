@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
+import { usePrivacy } from "@commonHooks/privacy";
 import axios from "axios";
 import moment from "moment";
 import Routing from '@publicFolder/bundles/fosjsrouting/js/router.min.js';
@@ -40,6 +41,7 @@ const MONTHS_SHORT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août
 const TODAY = new Date();
 
 export default function Budget (props) {
+	usePrivacy(); // re-render the page when privacy mode is toggled
 	const [activeTab, setActiveTab] = useState('planning');
 
 	return <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-1">

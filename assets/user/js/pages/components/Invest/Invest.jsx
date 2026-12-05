@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import { usePrivacy } from "@commonHooks/privacy";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@shadcnComponents/ui/tabs";
 import { LoaderElements } from "@tailwindComponents/Elements/Loader";
 
@@ -23,6 +24,7 @@ const TABS = [
 ];
 
 export default function Invest () {
+	usePrivacy(); // re-render the page when privacy mode is toggled
 	const [activeTab, setActiveTab] = useState('positions');
 	const {
 		tracking, loading,

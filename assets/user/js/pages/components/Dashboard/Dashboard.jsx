@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import { usePrivacy } from "@commonHooks/privacy";
 import {
 	Mountain, Compass, Cake, Calculator, Bitcoin, TrendingUp, Footprints, Clapperboard, Images,
 	Wallet, CalendarClock, Coins,
@@ -40,6 +41,7 @@ const SHORTCUTS = [
 ];
 
 export default function Dashboard ({ paths }) {
+	usePrivacy(); // re-render the page when privacy mode is toggled
 	const hasInvest = !!paths.invest;
 	const hasRunning = !!paths.running;
 	const { budget, invest, crypto, runningLog, loading } = useDashboardStats({ hasInvest, hasRunning });

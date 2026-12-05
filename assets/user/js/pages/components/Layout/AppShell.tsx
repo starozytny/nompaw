@@ -14,6 +14,7 @@ import {
   SidebarTrigger,
 } from "@shadcnComponents/ui/sidebar"
 import { AppSidebar } from "@userPages/Layout/AppSidebar"
+import { PrivacyToggle } from "@userPages/Layout/PrivacyToggle"
 import type { MenuItem } from "@userPages/Layout/NavMain"
 import type { NompawUser } from "@userPages/Layout/NavUser"
 
@@ -83,7 +84,10 @@ export function AppShell({
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
-          {headerRight && <div className="ml-auto flex items-center gap-2">{headerRight}</div>}
+          <div className="ml-auto flex items-center gap-2">
+            <PrivacyToggle />
+            {headerRight}
+          </div>
         </header>
         <div ref={mainRef} className="flex flex-1 flex-col" />
       </SidebarInset>

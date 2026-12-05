@@ -1,5 +1,5 @@
 import { enveloppeValue, lineAllocation, totalInvestedFor, totalValorisation } from "@userPages/Invest/lib/compute";
-import { eur, pct, dateFr, monthFr, todayISO } from "@userPages/Invest/lib/format";
+import { eurRaw as eur, pct, dateFr, monthFr, todayISO } from "@userPages/Invest/lib/format";
 
 /**
  * @param tracking { enveloppes, buCategories, contributions, totalInvested } — same shape as
