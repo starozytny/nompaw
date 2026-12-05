@@ -10,6 +10,7 @@ const URL_LINE_SAVE = 'intern_api_invest_line_save';
 const URL_LINE_DELETE = 'intern_api_invest_line_delete';
 const URL_SNAPSHOT_SAVE = 'intern_api_invest_snapshot_save';
 const URL_SNAPSHOT_DELETE = 'intern_api_invest_snapshot_delete';
+const URL_QUOTES_REFRESH = 'intern_api_invest_quotes_refresh';
 const URL_SEED = 'intern_api_invest_seed';
 
 const EMPTY = { enveloppes: [], buCategories: [], contributions: [] };
@@ -56,11 +57,16 @@ export function useInvestTracking () {
 		return axios.post(Routing.generate(URL_SEED)).then(refresh);
 	}, [refresh]);
 
+	// Resolves with {updated, skipped} so the caller can report lines Yahoo could not price.
+	const refreshQuotes = useCallback(() => {
+		return axios.post(Routing.generate(URL_QUOTES_REFRESH)).then(res => refresh().then(() => res.data));
+	}, [refresh]);
+
 	return {
 		tracking, loading, refresh,
 		saveEnveloppe, deleteEnveloppe,
 		saveLine, deleteLine,
 		saveSnapshot, deleteSnapshot,
-		seedInitialData,
+		seedInitialData, refreshQuotes,
 	};
 }
