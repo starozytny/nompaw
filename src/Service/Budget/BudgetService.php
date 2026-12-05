@@ -266,10 +266,33 @@ class BudgetService
                 'goalDate' => $category->getGoalDate()?->format('Y-m-d'),
                 'totalByMonth' => array_map([self::class, 'centsToEuros'], $this->cumulativeByMonth($savingsItems, $category, $year)),
                 'usedByMonth' => array_map([self::class, 'centsToEuros'], $this->cumulativeByMonth($savingsUsed, $category, $year)),
+                // saved minus used during each month of $year alone (not cumulative): what the goals grid compares to the monthly target
+                'netByMonth' => array_map(
+                    fn (int $saved, int $used) => self::centsToEuros($saved - $used),
+                    $this->monthlyByMonth($savingsItems, $category, $year),
+                    $this->monthlyByMonth($savingsUsed, $category, $year)
+                ),
             ];
         }
 
         return $summaries;
+    }
+
+    /**
+     * @param BuItem[] $items
+     * @return int[] 12 totals in cents, one per month of $year, counting only that month's own items
+     */
+    private function monthlyByMonth(array $items, BuCategory $category, int $year): array
+    {
+        $byMonth = array_fill(0, 12, 0);
+
+        foreach ($items as $item) {
+            if ($item->getYear() === $year && $item->getCategory()?->getId() === $category->getId()) {
+                $byMonth[$item->getMonth() - 1] += self::eurosToCents($item->getPrice());
+            }
+        }
+
+        return $byMonth;
     }
 
     /**
