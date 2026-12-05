@@ -20,6 +20,18 @@ export const RACES = [
 			{ label: 'Dernier tiers', desc: 'Si les jambes répondent, relance progressive sur le plat', allure: "à l'effort" },
 		],
 		nutrition: "30–40 g de glucides par heure dès 45 min · 400–500 ml d'eau par heure",
+		retour: "Retour d'expérience : crampes km 14, prévoir sel/électrolytes, gel dès 45 min, sorties longues ≥ 14 km avant un 18 km",
+	},
+	{
+		date: '28 février 2027', title: 'Trail Gardanne › Aix-en-Provence 12 km · D+ 240', goal: 'Course contrôlée (FC ≤ 175) · ≈ 1h20–1h30 · départ 11h (Gardanne), arrivée parc Jourdan', color: '#3a8a5c',
+		steps: [
+			{ label: 'J-1', desc: 'Glucides complexes · Hydratation ++ · Matériel prêt', allure: '—' },
+			{ label: 'Échauffement', desc: '2 km de trot Z1–Z2 + 4 lignes droites progressives', allure: 'Z1–Z2' },
+			{ label: 'Km 0 → 3', desc: 'Départ prudent, FC sous 165. Laisse partir le peloton.', allure: 'à la FC' },
+			{ label: 'Km 3 → 9', desc: 'Tracé roulant : allure régulière, FC ≤ 175 (ralentis si elle dépasse).', allure: 'FC ≤ 175' },
+			{ label: 'Km 9 → fin', desc: 'Relance progressive si la FC et les jambes le permettent, arrivée parc Jourdan. Puis 2 km de retour au calme.', allure: "à l'effort" },
+		],
+		nutrition: "Eau aux ravitaillements · 1 gel vers 45 min · sel/électrolytes si chaleur",
 	},
 	{
 		date: '14 mars 2027', title: 'Semi-marathon 21,1 km', goal: 'OBJECTIF PRINCIPAL — 2h10 (6:09 /km)', color: '#3268a8',
@@ -60,9 +72,10 @@ export const RACES = [
 
 export const CHECKPOINTS = [
 	{ date: 'Dim 1er nov', event: 'Course 11 km mixte', result: '1h15–1h22', action: 'Repère de forme, pas de recalibrage' },
-	{ date: 'Dim 20 déc', event: 'Test 5 km à fond', result: '28:30–30:30 (10 km ≈ 59–63 min)', action: '≤ 28:30 : passer sur la ligne 59:00 · sinon rester sur la ligne 1h02' },
+	{ date: 'Dim 3 jan', event: 'Test 5 km à fond', result: '28:30–30:30 (10 km ≈ 59–63 min)', action: '≤ 28:30 : passer sur la ligne 59:00 · sinon rester sur la ligne 1h02' },
 	{ date: 'Dim 24 jan', event: 'Test 10 km à fond', result: '59:00–61:30', action: '≤ 59:30 : ligne 59:00 (allure semi 6:09/km)' },
 	{ date: 'Dim 21 fév', event: 'Test 10 km à fond', result: '57:00–60:00', action: '≤ 57:30 : viser 2h05 (5:57/km) · ≤ 59:30 : confirmer 2h10 (6:09/km) · 59:30–63:00 : repli 2h15–2h20 · > 63:00 : finir en 2h20+', highlight: true },
+	{ date: 'Dim 28 fév', event: 'Trail Gardanne › Aix-en-Provence 12 km (D+ 240, départ 11h)', result: '≈ 1h20–1h30, FC ≤ 175', action: 'Course contrôlée, pas de recalibrage · répétition avant le semi' },
 	{ date: 'Sam 15 mai', event: 'Trail 28 km Au cœur du Forez (Montbrison)', result: '≈ 4h00–4h40 (limite 5h, départ 8h, D+ 1 000)', action: 'Course principale du printemps' },
 	{ date: 'Dim 27 juin', event: 'Test 5 km à fond', result: '26:00–28:30', action: '≈ 25:45 pour garder le sub-2h en vue' },
 	{ date: 'Dim 5 sept', event: 'Test 10 km à fond', result: '54:30–57:00', action: '≤ 55:30 : rester sur le sub-2h' },

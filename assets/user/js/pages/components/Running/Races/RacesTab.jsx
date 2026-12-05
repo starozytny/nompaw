@@ -31,6 +31,9 @@ export function RacesTab () {
 					<div className="mt-3 px-3.5 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-sm">
 						🧃 <strong>Nutrition course :</strong> {race.nutrition}
 					</div>
+					{race.retour && <div className="mt-2 px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-lg text-sm">
+						📝 {race.retour}
+					</div>}
 				</div>
 			</Card>)}
 		</div>
