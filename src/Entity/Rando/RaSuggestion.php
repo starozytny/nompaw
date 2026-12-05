@@ -106,6 +106,17 @@ class RaSuggestion
     #[Groups(['suggestion_list', 'suggestion_form'])]
     private ?int $randoBudget = null;
 
+    /**
+     * Points de vue / moments forts, écrits par l'IA via `set_suggestion_viewpoints` :
+     * [{title, text, trace: ?string (nom d'une trace, null = toutes), km: ?float (position sur cette trace)}].
+     */
+    #[ORM\Column(type: Types::JSON)]
+    private array $viewpoints = [];
+
+    /** Jeton de la page publique de partage (/partage-suggestion/{token}) ; null = jamais partagée. */
+    #[ORM\Column(length: 64, unique: true, nullable: true)]
+    private ?string $shareToken = null;
+
     #[ORM\Column(type: Types::DATETIME_MUTABLE)]
     #[Groups(['suggestion_list'])]
     private ?\DateTimeInterface $createdAt = null;
@@ -358,6 +369,28 @@ class RaSuggestion
     public function setRandoBudget(?float $randoBudget): static
     {
         $this->randoBudget = $randoBudget !== null ? (int) round($randoBudget * 100) : null;
+        return $this;
+    }
+
+    public function getViewpoints(): array
+    {
+        return $this->viewpoints;
+    }
+
+    public function setViewpoints(array $viewpoints): static
+    {
+        $this->viewpoints = array_values($viewpoints);
+        return $this;
+    }
+
+    public function getShareToken(): ?string
+    {
+        return $this->shareToken;
+    }
+
+    public function setShareToken(?string $shareToken): static
+    {
+        $this->shareToken = $shareToken;
         return $this;
     }
 

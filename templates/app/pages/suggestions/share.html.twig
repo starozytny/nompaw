@@ -1,0 +1,230 @@
+{% extends 'base_tailwind.html.twig' %}
+
+{% macro icon(name, cls) %}
+    {% set d = {
+        ruler: ['M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z', 'm14.5 12.5 2-2', 'm11.5 9.5 2-2', 'm8.5 6.5 2-2', 'm17.5 15.5 2-2'],
+        up: ['M22 7 13.5 15.5 8.5 10.5 2 17', 'M16 7h6v6'],
+        clock: ['M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0', 'M12 6v6l4 2'],
+        mountain: ['m8 3 4 8 5-5 5 15H2L8 3z'],
+        pin: ['M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z', 'M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'],
+        eye: ['M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'],
+        route: ['M3 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0', 'M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15', 'M15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'],
+        euro: ['M4 10h12', 'M4 14h9', 'M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2'],
+        alert: ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01'],
+        download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5', 'M12 15V3'],
+        car: ['M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2', 'M7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M13 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'],
+        star: ['m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
+    }[name] %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="{{ cls }}" aria-hidden="true">{% for p in d %}<path d="{{ p }}"/>{% endfor %}</svg>
+{% endmacro %}
+{% import _self as ui %}
+
+{% set photos = s.photoUrls %}
+{% set hero = photos|first ?: asset('suggestions/photos/background-6b00112d51fd5.jpg') %}
+{% set h = s.durationMinutes %}
+{% set diffClass = {0: 'bg-emerald-100 text-emerald-900', 1: 'bg-amber-100 text-amber-900', 2: 'bg-orange-100 text-orange-900', 3: 'bg-red-100 text-red-900'}[s.difficulty.value] ?? 'bg-white text-stone-900' %}
+{% set stats = [
+    s.distanceKm ? {v: s.distanceKm ~ ' km', l: 'Distance', i: 'ruler', c: 'bg-emerald-100 text-emerald-800'} : null,
+    s.elevationGainM ? {v: s.elevationGainM ~ ' m', l: 'Dénivelé positif', i: 'up', c: 'bg-orange-100 text-orange-800'} : null,
+    h ? {v: (h >= 60 ? (h // 60) ~ ' h ' ~ ('%02d'|format(h % 60)) : h ~ ' min'), l: 'Durée', i: 'clock', c: 'bg-sky-100 text-sky-800'} : null,
+    s.altitudeMaxM ? {v: s.altitudeMaxM ~ ' m', l: 'Altitude max', i: 'mountain', c: 'bg-rose-100 text-rose-800'} : null,
+]|filter(x => x) %}
+
+{% block noindex %}
+    <meta name="robots" content="noindex">
+    <meta name="googlebot" content="noindex">
+{% endblock %}
+{% block title %}{{ s.name }} — une idée de sortie | Nompaw{% endblock %}
+{% block openGraph %}
+    <meta property="og:title" content="{{ s.name }}">
+    <meta property="og:description" content="{{ (s.description ?: 'Une idée de sortie à partager.')|striptags|slice(0, 160) }}">
+    <meta property="og:image" content="{{ absolute_url(hero) }}">
+{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <style>
+        @media (prefers-reduced-motion: no-preference) {
+            .share-rise { animation: share-rise .7s cubic-bezier(.2,.7,.2,1) both; }
+            .share-rise.d1 { animation-delay: .08s } .share-rise.d2 { animation-delay: .16s } .share-rise.d3 { animation-delay: .24s }
+            @keyframes share-rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+        }
+        .share-photo img { transition: transform .5s ease; }
+        .share-photo:hover img { transform: scale(1.03); }
+    </style>
+{% endblock %}
+
+{% block body %}
+<div class="bg-stone-50 text-stone-900">
+    {# Hero plein écran : la photo, le nom, trois chiffres. #}
+    <header class="relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-stone-900">
+        <img src="{{ hero }}" alt="" class="absolute inset-0 -z-10 h-full w-full object-cover">
+        <div class="absolute inset-0 -z-10 bg-gradient-to-t from-stone-950/90 via-stone-950/40 to-stone-950/10"></div>
+
+        <div class="absolute left-0 right-0 top-0 mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+            <a href="{{ path('app_homepage') }}" class="flex items-center gap-2 text-sm font-semibold text-white">
+                <img src="{{ asset('build/app/images/logo.svg') }}" alt="" class="h-8 w-8 rounded-md"> Nompaw
+            </a>
+        </div>
+
+        <div class="mx-auto w-full max-w-6xl px-6 pb-14 pt-32 sm:pb-20">
+            <div class="share-rise flex flex-wrap gap-2">
+                <span class="rounded-full bg-white px-3 py-1 text-sm font-semibold text-stone-900">{{ s.typeString }}</span>
+                <span class="rounded-full px-3 py-1 text-sm font-semibold {{ diffClass }}">{{ s.difficultyString }}</span>
+                {% if s.location %}<span class="rounded-full bg-white/20 px-3 py-1 text-sm font-medium text-white backdrop-blur">{{ s.location }}</span>{% endif %}
+            </div>
+            <h1 class="share-rise d1 mt-5 max-w-4xl text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-6xl">{{ s.name }}</h1>
+            <p class="share-rise d2 mt-5 max-w-xl text-lg text-stone-200">Une idée de sortie qu'on a envie de faire à plusieurs. Voilà de quoi vous donner envie de venir.</p>
+            <div class="share-rise d3 mt-8 flex flex-wrap gap-3">
+                <a href="#details" class="rounded-md bg-white px-5 py-3 text-base font-semibold text-stone-900 transition hover:bg-stone-200 active:scale-[.98]">Voir le programme</a>
+                {% if s.latitude and s.longitude %}
+                    <a href="https://www.openstreetmap.org/?mlat={{ s.latitude }}&mlon={{ s.longitude }}#map=12/{{ s.latitude }}/{{ s.longitude }}" target="_blank" rel="noopener noreferrer"
+                       class="rounded-md border border-white/60 px-5 py-3 text-base font-semibold text-white transition hover:bg-white/10 active:scale-[.98]">Voir sur la carte</a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <main id="details">
+        {% if stats %}
+            <section class="border-b border-stone-200 bg-white">
+                <dl class="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-6 py-10 sm:grid-cols-{{ stats|length }}">
+                    {% for st in stats %}
+                        <div class="flex items-center gap-4">
+                            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {{ st.c }}">{{ ui.icon(st.i, 'h-6 w-6') }}</span>
+                            <div>
+                                <dt class="text-sm font-medium text-stone-600">{{ st.l }}</dt>
+                                <dd class="m-0 text-2xl font-bold tracking-tight sm:text-3xl">{{ st.v }}</dd>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </dl>
+            </section>
+        {% endif %}
+
+        {% if s.description %}
+            <section class="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+                <h2 class="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">Pourquoi on y va</h2>
+                <p class="mt-6 max-w-3xl whitespace-pre-line text-lg leading-relaxed text-stone-800">{{ s.description }}</p>
+            </section>
+        {% endif %}
+
+        {% if traces %}
+            <section class="bg-white">
+                <div class="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+                    <p class="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-emerald-700">{{ ui.icon('route', 'h-5 w-5') }} {{ traces|length > 1 ? traces|length ~ ' façons de la faire' : 'Le parcours' }}</p>
+                    <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{{ traces|length > 1 ? 'Choisissez votre trace' : 'Le tracé' }}</h2>
+                    <div class="mt-10 grid gap-6 {{ traces|length > 1 ? 'lg:grid-cols-2' : '' }}">
+                        {% for t in traces %}
+                            <article class="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 transition hover:-translate-y-0.5 hover:shadow-lg" style="border-top: 6px solid {{ t.color }}">
+                                <div class="flex items-start justify-between gap-4 p-6 pb-2">
+                                    <h3 class="m-0 text-xl font-bold">{{ t.name }}</h3>
+                                    {% if t.shape %}
+                                        <svg viewBox="0 0 120 80" class="h-16 w-24 shrink-0" aria-hidden="true"><path d="{{ t.shape }}" fill="none" stroke="{{ t.color }}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    {% endif %}
+                                </div>
+                                <ul class="m-0 flex list-none flex-wrap gap-2 p-0 px-6 pb-4">
+                                    {% if t.distanceKm %}<li class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-semibold ring-1 ring-stone-200">{{ ui.icon('ruler', 'h-4 w-4') }}{{ t.distanceKm }} km</li>{% endif %}
+                                    {% if t.elevationGainM is not null %}<li class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-semibold ring-1 ring-stone-200">{{ ui.icon('up', 'h-4 w-4') }}{{ t.elevationGainM }} m D+</li>{% endif %}
+                                    {% if t.altitudeMaxM %}<li class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-semibold ring-1 ring-stone-200">{{ ui.icon('mountain', 'h-4 w-4') }}{{ t.altitudeMaxM }} m max</li>{% endif %}
+                                </ul>
+                                {% if t.profile %}
+                                    <div class="relative mt-auto px-6 pb-2">
+                                        <svg viewBox="0 0 400 110" preserveAspectRatio="none" class="h-28 w-full" role="img" aria-label="Profil d'altitude de {{ t.name }}">
+                                            <path d="{{ t.area }}" fill="{{ t.color }}" fill-opacity=".18"/>
+                                            <path d="{{ t.profile }}" fill="none" stroke="{{ t.color }}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+                                            {% for v in t.viewpoints %}
+                                                <line x1="{{ (v.km / t.distanceKm * 400)|round(1) }}" x2="{{ (v.km / t.distanceKm * 400)|round(1) }}" y1="0" y2="110" stroke="{{ t.color }}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+                                            {% endfor %}
+                                        </svg>
+                                        {% for v in t.viewpoints %}
+                                            <span title="{{ v.title }} — km {{ v.km }}" class="absolute top-0 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full text-white shadow" style="background: {{ t.color }}; left: calc(1.5rem + (100% - 3rem) * {{ (v.km / t.distanceKm)|round(3) }})">{{ ui.icon('eye', 'h-3.5 w-3.5') }}</span>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <div class="flex items-center justify-between gap-4 px-6 pb-6 pt-3">
+                                    <span class="text-sm text-stone-600">{{ t.viewpoints|length ? t.viewpoints|length ~ ' point' ~ (t.viewpoints|length > 1 ? 's' : '') ~ ' de vue sur cette trace' : '' }}</span>
+                                    <a href="{{ t.url }}" download class="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-white transition hover:opacity-90 active:scale-[.98]" style="background: {{ t.color }}">{{ ui.icon('download', 'h-4 w-4') }} GPX</a>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+        {% endif %}
+
+        {% if viewpoints %}
+            <section class="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+                <p class="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-sky-700">{{ ui.icon('eye', 'h-5 w-5') }} Points de vue</p>
+                <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Ce qui nous attend en chemin</h2>
+                <div class="mt-10 grid gap-5 md:grid-cols-2">
+                    {% for v in viewpoints %}
+                        <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-stone-200 transition hover:-translate-y-0.5 hover:shadow-md" style="border-left: 6px solid {{ v.color ?? '#57534e' }}">
+                            <div class="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                                <span class="inline-flex h-9 w-9 items-center justify-center rounded-full text-white" style="background: {{ v.color ?? '#57534e' }}">{{ ui.icon('eye', 'h-5 w-5') }}</span>
+                                <span style="color: {{ v.color ?? '#44403c' }}">{{ v.trace ?? 'Sur tous les parcours' }}</span>
+                                {% if v.km is not null %}<span class="rounded-full bg-stone-100 px-2.5 py-0.5 text-stone-700">km {{ v.km }}</span>{% endif %}
+                            </div>
+                            <h3 class="mb-0 mt-4 text-xl font-bold">{{ v.title }}</h3>
+                            <p class="mb-0 mt-2 text-base leading-relaxed text-stone-700">{{ v.text }}</p>
+                        </article>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if photos|length > 1 %}
+            <section class="mx-auto max-w-6xl px-6 pb-16 sm:pb-24">
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {% for url in photos|slice(1, 6) %}
+                        <div class="share-photo overflow-hidden rounded-lg {{ loop.first ? 'col-span-2 row-span-2' : '' }}">
+                            <img src="{{ url }}" alt="" loading="lazy" class="h-full min-h-40 w-full object-cover">
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if s.pointsOfInterest %}
+            <section class="bg-stone-900 text-white">
+                <div class="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+                    <h2 class="m-0 text-3xl font-bold tracking-tight sm:text-4xl">À ne pas manquer</h2>
+                    <ul class="m-0 mt-8 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+                        {% for poi in s.pointsOfInterest %}
+                            {% set tones = ['bg-emerald-400', 'bg-sky-400', 'bg-amber-400', 'bg-rose-400'] %}
+                            <li class="m-0 flex items-center gap-4 rounded-xl border border-white/15 bg-white/5 p-5 text-lg font-medium">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-stone-900 {{ tones[loop.index0 % 4] }}">{{ ui.icon('star', 'h-5 w-5') }}</span>{{ poi }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </section>
+        {% endif %}
+
+        {% set practical = [
+            s.travelTimeFromPeyrollesMinutes ? {i: 'car', c: 'bg-sky-100 text-sky-800', l: 'Trajet', v: (s.travelTimeFromPeyrollesMinutes >= 60 ? (s.travelTimeFromPeyrollesMinutes // 60) ~ ' h ' ~ ('%02d'|format(s.travelTimeFromPeyrollesMinutes % 60)) : s.travelTimeFromPeyrollesMinutes ~ ' min') ~ ' en voiture'} : null,
+            (s.travelBudget or s.randoBudget) ? {i: 'euro', c: 'bg-emerald-100 text-emerald-800', l: 'Budget', v: (s.travelBudget ?? 0) ~ ' € de trajet + ' ~ (s.randoBudget ?? 0) ~ ' € sur place'} : null,
+            s.parkRules ? {i: 'alert', c: 'bg-amber-100 text-amber-800', l: 'À savoir', v: s.parkRules} : null,
+        ]|filter(x => x) %}
+        {% if practical %}
+            <section class="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+                <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Côté pratique</h2>
+                <dl class="mt-8 grid gap-8 sm:grid-cols-{{ practical|length }}">
+                    {% for p in practical %}
+                        <div class="flex gap-4"><span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {{ p.c }}">{{ ui.icon(p.i, 'h-6 w-6') }}</span><div><dt class="text-sm font-semibold uppercase tracking-wide text-stone-600">{{ p.l }}</dt><dd class="m-0 mt-1 text-lg text-stone-900">{{ p.v }}</dd></div></div>
+                    {% endfor %}
+                </dl>
+            </section>
+        {% endif %}
+
+        <section class="bg-emerald-800 text-white">
+            <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 sm:flex-row sm:items-center sm:justify-between sm:py-20">
+                <h2 class="max-w-xl text-3xl font-bold tracking-tight sm:text-4xl">Ça vous tente ? Répondez à la personne qui vous a envoyé ce lien.</h2>
+                <a href="{{ path('app_homepage') }}" class="rounded-md bg-white px-5 py-3 text-base font-semibold text-emerald-900 transition hover:bg-emerald-50 active:scale-[.98]">Découvrir Nompaw</a>
+            </div>
+        </section>
+    </main>
+</div>
+{% endblock %}
+
+{% block javascripts %}{% endblock %}

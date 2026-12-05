@@ -29,27 +29,7 @@ class GpxService
      */
     public function analyse(string $xml): array
     {
-        if (strlen($xml) > self::MAX_BYTES) {
-            throw new \InvalidArgumentException('Fichier GPX trop volumineux (8 Mo max).');
-        }
-
-        $previous = libxml_use_internal_errors(true);
-        $gpx = simplexml_load_string($xml, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-
-        if ($gpx === false || strtolower($gpx->getName()) !== 'gpx') {
-            throw new \InvalidArgumentException("Ce fichier n'est pas un GPX valide.");
-        }
-
-        $points = [];
-        foreach ($gpx->xpath('//*[local-name()="trkpt" or local-name()="rtept"]') ?: [] as $pt) {
-            $ele = isset($pt->ele) && is_numeric((string) $pt->ele) ? (float) $pt->ele : null;
-            $points[] = [(float) $pt['lat'], (float) $pt['lon'], $ele];
-        }
-        if (count($points) < 2) {
-            throw new \InvalidArgumentException('Le GPX ne contient aucune trace (moins de 2 points).');
-        }
+        $points = $this->extractPoints($xml);
 
         $distance = 0.0;
         $gain = 0.0;
@@ -78,6 +58,73 @@ class GpxService
             'elevationGainM' => $hasEle ? (int) round($gain) : null,
             'altitudeMaxM' => $max !== null ? (int) round($max) : null,
         ];
+    }
+
+    /**
+     * @return list<array{0: float, 1: float, 2: ?float}> [lat, lon, ele]
+     * @throws \InvalidArgumentException
+     */
+    private function extractPoints(string $xml): array
+    {
+        if (strlen($xml) > self::MAX_BYTES) {
+            throw new \InvalidArgumentException('Fichier GPX trop volumineux (8 Mo max).');
+        }
+
+        $previous = libxml_use_internal_errors(true);
+        $gpx = simplexml_load_string($xml, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        if ($gpx === false || strtolower($gpx->getName()) !== 'gpx') {
+            throw new \InvalidArgumentException("Ce fichier n'est pas un GPX valide.");
+        }
+
+        $points = [];
+        foreach ($gpx->xpath('//*[local-name()="trkpt" or local-name()="rtept"]') ?: [] as $pt) {
+            $ele = isset($pt->ele) && is_numeric((string) $pt->ele) ? (float) $pt->ele : null;
+            $points[] = [(float) $pt['lat'], (float) $pt['lon'], $ele];
+        }
+        if (count($points) < 2) {
+            throw new \InvalidArgumentException('Le GPX ne contient aucune trace (moins de 2 points).');
+        }
+
+        return $points;
+    }
+
+    /**
+     * Points régulièrement espacés (par indice) d'une trace stockée, avec la distance cumulée :
+     * sert au profil de la page de partage et à l'outil MCP qui permet de vérifier les points de vue.
+     *
+     * @return list<array{km: float, lat: float, lon: float, ele: ?int}>
+     */
+    public function sample(RaSuggestionTrace $trace, int $max = 80): array
+    {
+        $file = $this->publicDirectory . '/' . RaSuggestionTrace::FOLDER . '/' . basename((string) $trace->getFileName());
+        if (!is_file($file)) {
+            return [];
+        }
+        try {
+            $points = $this->extractPoints((string) file_get_contents($file));
+        } catch (\InvalidArgumentException) {
+            return [];
+        }
+
+        $km = [0.0];
+        for ($i = 1; $i < count($points); $i++) {
+            $km[$i] = $km[$i - 1] + self::haversine($points[$i - 1][0], $points[$i - 1][1], $points[$i][0], $points[$i][1]) / 1000;
+        }
+
+        $last = count($points) - 1;
+        $step = max(1, (int) ceil($last / max(1, $max - 1)));
+        $out = [];
+        for ($i = 0; $i <= $last; $i += $step) {
+            $out[] = ['km' => round($km[$i], 2), 'lat' => round($points[$i][0], 5), 'lon' => round($points[$i][1], 5), 'ele' => $points[$i][2] !== null ? (int) round($points[$i][2]) : null];
+        }
+        if ($last % $step !== 0) {
+            $out[] = ['km' => round($km[$last], 2), 'lat' => round($points[$last][0], 5), 'lon' => round($points[$last][1], 5), 'ele' => $points[$last][2] !== null ? (int) round($points[$last][2]) : null];
+        }
+
+        return $out;
     }
 
     /**
