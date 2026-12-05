@@ -95,10 +95,10 @@ input[type=number] {
     --secondary: 240 4.8% 95.9%;
     --secondary-foreground: 240 5.9% 10%;
     --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted-foreground: 240 3.8% 40%;
     --accent: 240 4.8% 95.9%;
     --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
@@ -108,7 +108,7 @@ input[type=number] {
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
+    --radius: 0.375rem;
 
     /* Budget module: category identity + status colors (dataviz-validated categorical/status palette) */
     --cat-income: #2a78d6;
@@ -129,6 +129,11 @@ input[type=number] {
     --status-good-soft: #e9f7e9;
     --status-critical: #d03b3b;
     --status-critical-soft: #fbeaea;
+    /* AA-safe text variants (>=4.5:1 on white and on muted): use these for text/numbers, the bright tokens above for fills/bars/charts only */
+    --cat-income-text: #1f6bc4;
+    --cat-expense-text: #c2410c;
+    --cat-saving-text: #8a5a00;
+    --status-good-text: #0a7a0a;
 
     /* Multi-series charts (crypto stats): dataviz reference categorical palette, fixed order, validated
        light/dark as a set — assign by entity, never cycle; a 9th series folds into a neutral "Autres". */
@@ -188,6 +193,10 @@ input[type=number] {
     --status-good-soft: #10240f;
     --status-critical: #e66767;
     --status-critical-soft: #2b1414;
+    --cat-income-text: #5b9ce6;
+    --cat-expense-text: #f0855a;
+    --cat-saving-text: #e0a326;
+    --status-good-text: #3fbf3f;
 
     --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
     --series-5: #d55181; --series-6: #0ca30c; --series-7: #9085e9; --series-8: #e66767;
