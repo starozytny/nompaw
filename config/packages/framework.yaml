@@ -44,6 +44,12 @@ framework:
             cryptocom.client:
                 base_uri: 'https://api.crypto.com/exchange/v1/'
                 timeout: 10
+            yahoo.client:
+                base_uri: 'https://query1.finance.yahoo.com/'
+                timeout: 8
+                headers:
+                    # Yahoo rejects clients without a browser-like User-Agent
+                    User-Agent: 'Mozilla/5.0'
             frankfurter.client:
                 base_uri: 'https://api.frankfurter.dev/v1/'
                 timeout: 5

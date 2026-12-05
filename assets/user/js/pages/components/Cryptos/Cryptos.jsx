@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 
+import { usePrivacy } from "@commonHooks/privacy";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@shadcnComponents/ui/tabs";
 
 import { Trades } from "@userPages/Cryptos/Trades/Trades";
@@ -10,6 +11,7 @@ import { ImportTab } from "@userPages/Cryptos/Import/ImportTab";
 import { StatsTab } from "@userPages/Cryptos/Stats/StatsTab";
 
 export default function Cryptos (props) {
+	usePrivacy(); // re-render the page when privacy mode is toggled
 	const [activeTab, setActiveTab] = useState('trades');
 	// Bumped after a successful import/sync so the other tabs (kept mounted via forceMount once
 	// visited, and each fetching only on mount) refetch instead of showing stale data until a page

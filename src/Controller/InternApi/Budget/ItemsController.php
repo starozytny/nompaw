@@ -7,6 +7,7 @@ use App\Entity\Enum\Budget\TypeType;
 use App\Repository\Budget\BuCategoryRepository;
 use App\Repository\Budget\BuItemRepository;
 use App\Service\Api\ApiResponse;
+use App\Service\Budget\CategorizationService;
 use App\Service\Data\DataBudget;
 use App\Service\ValidatorService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -19,7 +20,8 @@ use Symfony\Component\Routing\Attribute\Route;
 class ItemsController extends AbstractController
 {
     public function submitForm($type, BuItemRepository $repository, BuItem $obj, Request $request, ApiResponse $apiResponse,
-                               ValidatorService $validator, DataBudget $dataEntity, BuCategoryRepository $categoryRepository): JsonResponse
+                               ValidatorService $validator, DataBudget $dataEntity, BuCategoryRepository $categoryRepository,
+                               CategorizationService $categorization): JsonResponse
     {
         if ($type == "update" && $obj->getUser() !== $this->getUser()) {
             return $apiResponse->apiJsonResponseForbidden('Accès non autorisé.');
@@ -34,7 +36,7 @@ class ItemsController extends AbstractController
         $obj->setUser($this->getUser());
 
         $category = $categoryRepository->findOneBy(['id' => $data->category, 'user' => $this->getUser()]);
-        $obj->setCategory($category);
+        $obj->setCategory($category ?? ($type == "create" ? $categorization->findCategory($this->getUser(), $obj) : null));
 
         if($type == "update") {
             $obj->setUpdatedAt(new \DateTime());
@@ -51,16 +53,18 @@ class ItemsController extends AbstractController
 
     #[Route('/create', name: 'create', options: ['expose' => true], methods: 'POST')]
     public function create(Request $request, ApiResponse $apiResponse, ValidatorService $validator,
-                           DataBudget $dataEntity, BuItemRepository $repository, BuCategoryRepository $categoryRepository): Response
+                           DataBudget $dataEntity, BuItemRepository $repository, BuCategoryRepository $categoryRepository,
+                           CategorizationService $categorization): Response
     {
-        return $this->submitForm("create", $repository, new BuItem(), $request, $apiResponse, $validator, $dataEntity, $categoryRepository);
+        return $this->submitForm("create", $repository, new BuItem(), $request, $apiResponse, $validator, $dataEntity, $categoryRepository, $categorization);
     }
 
     #[Route('/update/{id}', name: 'update', options: ['expose' => true], methods: 'PUT')]
     public function update(Request $request, BuItem $obj, ApiResponse $apiResponse, ValidatorService $validator,
-                           DataBudget $dataEntity, BuItemRepository $repository, BuCategoryRepository $categoryRepository): Response
+                           DataBudget $dataEntity, BuItemRepository $repository, BuCategoryRepository $categoryRepository,
+                           CategorizationService $categorization): Response
     {
-        return $this->submitForm("update", $repository, $obj, $request, $apiResponse, $validator, $dataEntity, $categoryRepository);
+        return $this->submitForm("update", $repository, $obj, $request, $apiResponse, $validator, $dataEntity, $categoryRepository, $categorization);
     }
 
     #[Route('/delete/{id}', name: 'delete', options: ['expose' => true], methods: 'DELETE')]

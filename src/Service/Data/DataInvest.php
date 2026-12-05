@@ -31,6 +31,8 @@ class DataInvest
         return ($obj)
             ->setName($this->sanitizeData->sanitizeString($data->name ?? null))
             ->setIsin(isset($data->isin) ? $this->sanitizeData->sanitizeString($data->isin) : null)
+            // absent from the payload (e.g. a rename) = keep the existing ticker; empty string clears it
+            ->setTicker(property_exists($data, 'ticker') ? $this->sanitizeData->sanitizeString($data->ticker) : $obj->getTicker())
             ->setTargetAllocationPct(isset($data->targetAllocationPct) ? $this->sanitizeData->setFloatValue($data->targetAllocationPct) : null)
             ->setNotes(isset($data->notes) ? $this->sanitizeData->trimData($data->notes) : null)
             ->setPosition(isset($data->position) ? $this->sanitizeData->setIntValue($data->position, 0) : $obj->getPosition())

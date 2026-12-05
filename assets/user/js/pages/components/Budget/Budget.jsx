@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
+import { usePrivacy } from "@commonHooks/privacy";
 import axios from "axios";
 import moment from "moment";
 import Routing from '@publicFolder/bundles/fosjsrouting/js/router.min.js';
@@ -22,6 +23,8 @@ import { SavingForm } from "@userPages/Budget/SavingForm";
 import { BudgetTrendChart } from "@userPages/Budget/BudgetTrendChart";
 import { RecurrencesTab } from "@userPages/Budget/Reccurences/RecurrencesTab";
 import { CategoriesTab } from "@userPages/Budget/Categories/CategoriesTab";
+import { RulesTab } from "@userPages/Budget/Rules/RulesTab";
+import { GoalsTab } from "@userPages/Budget/Goals/GoalsTab";
 import { BilanTab } from "@userPages/Budget/Bilan/BilanTab";
 
 const SORTER = Sort.compareDateAtInverseThenId;
@@ -40,6 +43,7 @@ const MONTHS_SHORT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août
 const TODAY = new Date();
 
 export default function Budget (props) {
+	usePrivacy(); // re-render the page when privacy mode is toggled
 	const [activeTab, setActiveTab] = useState('planning');
 
 	return <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-1">
@@ -47,6 +51,8 @@ export default function Budget (props) {
 			<TabsTrigger value="planning">Planning</TabsTrigger>
 			<TabsTrigger value="recurrences">Récurrences</TabsTrigger>
 			<TabsTrigger value="categories">Catégories</TabsTrigger>
+			<TabsTrigger value="goals">Objectifs</TabsTrigger>
+			<TabsTrigger value="rules">Règles</TabsTrigger>
 			<TabsTrigger value="bilan">Bilan</TabsTrigger>
 		</TabsList>
 
@@ -58,6 +64,12 @@ export default function Budget (props) {
 		</TabsContent>
 		<TabsContent value="categories">
 			<CategoriesTab />
+		</TabsContent>
+		<TabsContent value="goals">
+			<GoalsTab />
+		</TabsContent>
+		<TabsContent value="rules">
+			<RulesTab />
 		</TabsContent>
 		<TabsContent value="bilan">
 			<BilanTab initialYear={parseInt(props.y)} yearMin={parseInt(props.yearMin)} />

@@ -1,5 +1,6 @@
 const moment = require("moment");
 require('moment/locale/fr');
+const { isPrivate, MASK } = require('../hooks/privacy');
 
 function sanitizeString(chaine){
     chaine.trim();
@@ -73,8 +74,13 @@ function toFormatPhone(elem){
     }
 }
 
-function toFormatCurrency(number, noSymbole = false)
+// force: ignore privacy mode (exports, generated reports).
+function toFormatCurrency(number, noSymbole = false, force = false)
 {
+    if(!force && isPrivate()){
+        return MASK + (noSymbole ? "" : " €");
+    }
+
     if(number){
         let num = new Intl.NumberFormat("de-DE", {style: "currency", currency: "EUR"}).format(number)
 
