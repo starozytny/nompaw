@@ -23,6 +23,7 @@ import { SavingForm } from "@userPages/Budget/SavingForm";
 import { BudgetTrendChart } from "@userPages/Budget/BudgetTrendChart";
 import { RecurrencesTab } from "@userPages/Budget/Reccurences/RecurrencesTab";
 import { CategoriesTab } from "@userPages/Budget/Categories/CategoriesTab";
+import { RulesTab } from "@userPages/Budget/Rules/RulesTab";
 import { BilanTab } from "@userPages/Budget/Bilan/BilanTab";
 
 const SORTER = Sort.compareDateAtInverseThenId;
@@ -49,6 +50,7 @@ export default function Budget (props) {
 			<TabsTrigger value="planning">Planning</TabsTrigger>
 			<TabsTrigger value="recurrences">Récurrences</TabsTrigger>
 			<TabsTrigger value="categories">Catégories</TabsTrigger>
+			<TabsTrigger value="rules">Règles</TabsTrigger>
 			<TabsTrigger value="bilan">Bilan</TabsTrigger>
 		</TabsList>
 
@@ -60,6 +62,9 @@ export default function Budget (props) {
 		</TabsContent>
 		<TabsContent value="categories">
 			<CategoriesTab />
+		</TabsContent>
+		<TabsContent value="rules">
+			<RulesTab />
 		</TabsContent>
 		<TabsContent value="bilan">
 			<BilanTab initialYear={parseInt(props.y)} yearMin={parseInt(props.yearMin)} />

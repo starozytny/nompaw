@@ -42,6 +42,28 @@ class BuItemRepository extends ServiceEntityRepository
     }
 
     /**
+     * Items without category of one type, newest first (capped: rules preview/apply do not need more).
+     *
+     * @return BuItem[]
+     */
+    public function findUncategorized(User $user, TypeType $type, int $limit = 500): array
+    {
+        return $this->createQueryBuilder('bi')
+            ->andWhere('bi.user = :user')
+            ->andWhere('bi.type = :type')
+            ->andWhere('bi.category IS NULL')
+            ->setParameter('user', $user)
+            ->setParameter('type', $type)
+            ->orderBy('bi.year', 'DESC')
+            ->addOrderBy('bi.month', 'DESC')
+            ->addOrderBy('bi.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult()
+        ;
+    }
+
+    /**
      * Same as findBy(['user' => $user, 'type' => $type]) but excludes movements from years
      * after the one currently being viewed, since the budget planner never needs them
      * (a running savings balance only looks at years up to the selected one).

@@ -22,17 +22,17 @@ class BuCategory
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    #[Groups(['bucat_select', 'bucat_list', 'bucat_form', 'buitem_list', 'burecu_list', 'burecu_form'])]
+    #[Groups(['bucat_select', 'bucat_list', 'bucat_form', 'buitem_list', 'burecu_list', 'burecu_form', 'burule_list'])]
     private ?int $id = null;
 
     #[ORM\Column(enumType: TypeType::class)]
-    #[Groups(['bucat_select', 'bucat_list', 'bucat_form', 'buitem_list', 'burecu_list', 'burecu_form'])]
+    #[Groups(['bucat_select', 'bucat_list', 'bucat_form', 'buitem_list', 'burecu_list', 'burecu_form', 'burule_list'])]
     #[Assert\NotNull]
     #[Assert\Choice(choices: [TypeType::Expense, TypeType::Income, TypeType::Saving])]
     private ?TypeType $type = null;
 
     #[ORM\Column(length: 255)]
-    #[Groups(['bucat_select', 'bucat_list', 'bucat_form', 'buitem_list', 'burecu_list', 'burecu_form'])]
+    #[Groups(['bucat_select', 'bucat_list', 'bucat_form', 'buitem_list', 'burecu_list', 'burecu_form', 'burule_list'])]
     #[Assert\NotBlank]
     private ?string $name = null;
 
