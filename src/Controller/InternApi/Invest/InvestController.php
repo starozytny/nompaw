@@ -5,13 +5,17 @@ namespace App\Controller\InternApi\Invest;
 use App\Entity\Invest\InEnveloppe;
 use App\Entity\Invest\InLine;
 use App\Entity\Invest\InSnapshot;
+use App\Entity\Invest\InTransaction;
 use App\Repository\Invest\InEnveloppeRepository;
 use App\Repository\Invest\InLineRepository;
 use App\Repository\Invest\InSnapshotRepository;
+use App\Repository\Invest\InTransactionRepository;
 use App\Service\Api\ApiResponse;
 use App\Service\Data\DataInvest;
+use App\Service\Invest\InDividendService;
 use App\Service\Invest\InvestSeedService;
 use App\Service\Invest\InvestTrackingBuilder;
+use App\Service\Invest\RealizedPnlService;
 use App\Service\ValidatorService;
 use DateTime;
 use RuntimeException;
@@ -165,4 +169,106 @@ class InvestController extends AbstractController
         return $apiResponse->apiJsonResponseSuccessful('ok');
     }
 
+    #[Route('/transactions', name: 'transactions_list', options: ['expose' => true], methods: 'GET')]
+    public function transactions(InTransactionRepository $repository, RealizedPnlService $pnlService, ApiResponse $apiResponse): Response
+    {
+        $transactions = $repository->findByUser($this->getUser());
+
+        return $apiResponse->apiJsonResponseCustom([
+            'transactions' => array_map(fn (InTransaction $t) => [
+                'id' => $t->getId(),
+                'lineId' => $t->getLine()->getId(),
+                'line' => $t->getLine()->getName(),
+                'enveloppe' => $t->getLine()->getEnveloppe()->getName(),
+                'date' => $t->getDate()->format('Y-m-d'),
+                'side' => $t->getSide(),
+                'quantity' => $t->getQuantity(),
+                'unitPrice' => $t->getUnitPrice(),
+                'fees' => $t->getFees(),
+            ], array_reverse($transactions)),
+            'positions' => $pnlService->compute($transactions),
+        ]);
+    }
+
+    #[Route('/transactions', name: 'transaction_save', options: ['expose' => true], methods: 'POST')]
+    public function saveTransaction(Request $request, InLineRepository $lineRepository, InTransactionRepository $repository,
+                                    ValidatorService $validator, ApiResponse $apiResponse): Response
+    {
+        $data = json_decode($request->getContent());
+        if ($data === null || empty($data->lineId) || empty($data->date) || !isset($data->side, $data->quantity, $data->price)) {
+            return $apiResponse->apiJsonResponseBadRequest('Les données sont vides.');
+        }
+
+        $line = $lineRepository->find($data->lineId);
+        if (!$line || $line->getEnveloppe()->getUser() !== $this->getUser()) {
+            return $apiResponse->apiJsonResponseForbidden();
+        }
+
+        $date = DateTime::createFromFormat('Y-m-d', (string) $data->date);
+        if (!$date) {
+            return $apiResponse->apiJsonResponseBadRequest('Date invalide.');
+        }
+
+        $transaction = (new InTransaction())
+            ->setLine($line)
+            ->setDate($date->setTime(0, 0))
+            ->setSide((string) $data->side)
+            ->setQuantity((float) $data->quantity)
+            ->setUnitPrice((float) $data->price)
+            ->setFees((float) ($data->fees ?? 0))
+        ;
+
+        $noErrors = $validator->validate($transaction);
+        if ($noErrors !== true) {
+            return $apiResponse->apiJsonResponseValidationFailed($noErrors);
+        }
+
+        $repository->save($transaction, true);
+        return $apiResponse->apiJsonResponseSuccessful('ok');
+    }
+
+    #[Route('/transactions/{id}', name: 'transaction_delete', options: ['expose' => true], methods: 'DELETE')]
+    public function deleteTransaction(InTransaction $transaction, InTransactionRepository $repository, ApiResponse $apiResponse): Response
+    {
+        if ($transaction->getLine()->getEnveloppe()->getUser() !== $this->getUser()) {
+            return $apiResponse->apiJsonResponseForbidden();
+        }
+
+        $repository->remove($transaction, true);
+        return $apiResponse->apiJsonResponseSuccessful('ok');
+    }
+
+    /** Upcoming dividends for held lines that have a Yahoo ticker (EUR-quoted only for now). Calls Yahoo, so the front loads it on demand. */
+    #[Route('/dividends', name: 'dividends', options: ['expose' => true], methods: 'GET')]
+    public function dividends(InTransactionRepository $repository, RealizedPnlService $pnlService, InDividendService $dividendService,
+                              ApiResponse $apiResponse): Response
+    {
+        $today = new \DateTimeImmutable('today');
+        $items = [];
+        $skipped = [];
+
+        // Lines are capped so one page load cannot fan out into dozens of Yahoo calls.
+        foreach (array_slice(array_filter($pnlService->compute($repository->findByUser($this->getUser())), fn ($p) => $p['held'] > 0), 0, 40) as $p) {
+            if (!$p['ticker']) {
+                $skipped[] = ['line' => $p['line'], 'reason' => 'Ticker Yahoo manquant'];
+                continue;
+            }
+
+            $history = $dividendService->history($p['ticker']);
+            if ($history === null) {
+                $skipped[] = ['line' => $p['line'], 'reason' => 'Yahoo indisponible'];
+            } elseif ($history['currency'] !== 'EUR') {
+                $skipped[] = ['line' => $p['line'], 'reason' => 'Devise ' . $history['currency'] . ' non gérée'];
+            } else {
+                foreach (InDividendService::forecast($history['dividends'], $today) as $d) {
+                    $items[] = ['lineId' => $p['lineId'], 'line' => $p['line'], 'ticker' => $p['ticker'], 'exDate' => $d['exDate'],
+                        'perShare' => $d['amount'], 'total' => round($d['amount'] * $p['held'], 2), 'announced' => $d['announced']];
+                }
+            }
+        }
+
+        usort($items, fn ($a, $b) => $a['exDate'] <=> $b['exDate']);
+
+        return $apiResponse->apiJsonResponseCustom(['items' => $items, 'skipped' => $skipped]);
+    }
 }

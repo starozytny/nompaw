@@ -34,6 +34,12 @@ class InLine
     #[Groups(['in_line_list'])]
     private ?string $isin = null;
 
+    // Yahoo Finance symbol (e.g. TTE.PA), needed for dividend forecasts; the ISIN alone cannot be queried there.
+    #[ORM\Column(length: 20, nullable: true)]
+    #[Groups(['in_line_list'])]
+    #[Assert\Regex(pattern: '/^[A-Za-z0-9.\-=^]+$/', message: 'Ticker invalide.')]
+    private ?string $ticker = null;
+
     #[ORM\Column(nullable: true)]
     #[Groups(['in_line_list'])]
     #[Assert\Range(min: 0, max: 100)]
@@ -91,6 +97,17 @@ class InLine
     public function setIsin(?string $isin): self
     {
         $this->isin = $isin;
+        return $this;
+    }
+
+    public function getTicker(): ?string
+    {
+        return $this->ticker;
+    }
+
+    public function setTicker(?string $ticker): self
+    {
+        $this->ticker = $ticker;
         return $this;
     }
 

@@ -45,6 +45,7 @@ class InvestTrackingBuilder
                         'id' => $line->getId(),
                         'name' => $line->getName(),
                         'isin' => $line->getIsin(),
+                        'ticker' => $line->getTicker(),
                         'targetAllocationPct' => $line->getTargetAllocationPct(),
                         'position' => $line->getPosition(),
                         'notes' => $line->getNotes(),

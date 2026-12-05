@@ -24,7 +24,7 @@ export function EnveloppeCard ({ enveloppe, totalInvested, onSaveEnveloppe, onSa
 	});
 
 	const renameLine = (line, name) => onSaveLine({
-		id: line.id, enveloppeId: enveloppe.id, name, isin: line.isin,
+		id: line.id, enveloppeId: enveloppe.id, name, isin: line.isin, ticker: line.ticker,
 		targetAllocationPct: line.targetAllocationPct, position: line.position, notes: line.notes,
 	});
 
