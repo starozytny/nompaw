@@ -13,6 +13,7 @@ use App\Repository\Invest\InTransactionRepository;
 use App\Service\Api\ApiResponse;
 use App\Service\Data\DataInvest;
 use App\Service\Invest\InDividendService;
+use App\Service\Invest\InQuoteService;
 use App\Service\Invest\InvestSeedService;
 use App\Service\Invest\InvestTrackingBuilder;
 use App\Service\Invest\RealizedPnlService;
@@ -270,5 +271,12 @@ class InvestController extends AbstractController
         usort($items, fn ($a, $b) => $a['exDate'] <=> $b['exDate']);
 
         return $apiResponse->apiJsonResponseCustom(['items' => $items, 'skipped' => $skipped]);
+    }
+
+    /** Stores today's market value (held quantity x last Yahoo price) as a snapshot for each held line with a ticker. */
+    #[Route('/quotes/refresh', name: 'quotes_refresh', options: ['expose' => true], methods: 'POST')]
+    public function refreshQuotes(InQuoteService $quoteService, ApiResponse $apiResponse): Response
+    {
+        return $apiResponse->apiJsonResponseCustom($quoteService->refresh($this->getUser()));
     }
 }
