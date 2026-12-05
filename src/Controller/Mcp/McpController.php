@@ -18,6 +18,7 @@ use App\Service\Crypto\CrTradeReplayService;
 use App\Service\Data\DataRandos;
 use App\Service\Invest\InvestTrackingBuilder;
 use App\Service\Rando\GpxService;
+use App\Service\Rando\SuggestionPhotoImporter;
 use App\Service\Running\RunningTrackingBuilder;
 use Mcp\Server;
 use Psr\Log\LoggerInterface;
@@ -56,6 +57,7 @@ class McpController extends AbstractController
         DataRandos $dataRandos,
         RaSuggestionRepository $suggestionRepository,
         GpxService $gpxService,
+        SuggestionPhotoImporter $photoImporter,
         CrTaxReportService $taxReportService,
         CrTradeRepository $tradeRepository,
         CrTradeReplayService $replayService,
@@ -330,7 +332,7 @@ class McpController extends AbstractController
                     ?int $travelTimeFromPeyrollesMinutes = null,
                     ?float $travelBudget = null,
                     ?float $randoBudget = null,
-                ) use ($dataRandos, $suggestionRepository, $user): array {
+                ) use ($dataRandos, $suggestionRepository, $photoImporter, $user): array {
                     $data = (object) [
                         'name' => $name,
                         'type' => $type,
@@ -364,9 +366,15 @@ class McpController extends AbstractController
                         ));
                     }
 
+                    // No usable photo from the caller: take the source page's lead image (done after the
+                    // duplicate check so a refused proposal never downloads anything).
+                    if (!$suggestion->getPhotoUrls() && ($photo = $photoImporter->importFromPage($suggestion->getSourceUrl()))) {
+                        $suggestion->setPhotoUrls([$photo]);
+                    }
+
                     $suggestionRepository->save($suggestion, true);
 
-                    return ['id' => $suggestion->getId(), 'name' => $suggestion->getName()];
+                    return ['id' => $suggestion->getId(), 'name' => $suggestion->getName(), 'photoImported' => (bool) $suggestion->getPhotoUrls()];
                 },
                 name: 'propose_rando',
                 description: 'Propose une idée de randonnée ou de bivouac, visible ensuite sur /espace-membre/suggestions. '
@@ -374,7 +382,87 @@ class McpController extends AbstractController
                     . 'type: 0=Randonnée, 1=Bivouac. difficulty: 0=Facile, 1=Modéré, 2=Difficile, 3=Expert. '
                     . 'latitude/longitude: coordonnées GPS décimales (WGS84) du point de départ du sentier ou du lieu de bivouac, ex 45.2167 / 6.5833. '
                     . 'travelTimeFromPeyrollesMinutes est le temps de trajet depuis Peyrolles-en-Provence (13860). '
-                    . 'travelBudget et randoBudget sont en euros (trajet et activité/entrée). photoUrls sont des URLs publiques trouvées sur le web, pas des fichiers.',
+                    . 'travelBudget et randoBudget sont en euros (trajet et activité/entrée). photoUrls est facultatif : renseigne plutôt sourceUrl (page web de la rando) ; le serveur y récupère lui-même l\'image principale (og:image) si photoUrls est vide.',
+            )
+            ->addTool(
+                function (
+                    int $suggestionId,
+                    ?string $name = null,
+                    ?int $type = null,
+                    ?int $difficulty = null,
+                    ?string $description = null,
+                    ?string $location = null,
+                    ?float $latitude = null,
+                    ?float $longitude = null,
+                    ?float $distanceKm = null,
+                    ?int $elevationGainM = null,
+                    ?int $altitudeMaxM = null,
+                    ?int $durationMinutes = null,
+                    ?array $pointsOfInterest = null,
+                    ?array $photoUrls = null,
+                    ?string $sourceUrl = null,
+                    ?string $parkRules = null,
+                    ?int $travelTimeFromPeyrollesMinutes = null,
+                    ?float $travelBudget = null,
+                    ?float $randoBudget = null,
+                ) use ($dataRandos, $suggestionRepository, $photoImporter, $user): array {
+                    $suggestion = $this->ownedSuggestion($suggestionId, $user, $suggestionRepository);
+
+                    // Start from the current values and override only the fields the caller sent, then
+                    // reuse the same mapping/sanitizing as propose_rando.
+                    $data = (object) [
+                        'name' => $suggestion->getName(),
+                        'type' => $suggestion->getType()?->value,
+                        'difficulty' => $suggestion->getDifficulty()?->value,
+                        'description' => $suggestion->getDescription(),
+                        'location' => $suggestion->getLocation(),
+                        'latitude' => $suggestion->getLatitude(),
+                        'longitude' => $suggestion->getLongitude(),
+                        'distanceKm' => $suggestion->getDistanceKm(),
+                        'elevationGainM' => $suggestion->getElevationGainM(),
+                        'altitudeMaxM' => $suggestion->getAltitudeMaxM(),
+                        'durationMinutes' => $suggestion->getDurationMinutes(),
+                        'pointsOfInterest' => $suggestion->getPointsOfInterest(),
+                        'photoUrls' => $suggestion->getPhotoUrls(),
+                        'sourceUrl' => $suggestion->getSourceUrl(),
+                        'parkRules' => $suggestion->getParkRules(),
+                        'travelTimeFromPeyrollesMinutes' => $suggestion->getTravelTimeFromPeyrollesMinutes(),
+                        'travelBudget' => $suggestion->getTravelBudget(),
+                        'randoBudget' => $suggestion->getRandoBudget(),
+                    ];
+                    $changed = [];
+                    foreach (compact('name', 'type', 'difficulty', 'description', 'location', 'latitude', 'longitude', 'distanceKm', 'elevationGainM', 'altitudeMaxM', 'durationMinutes', 'pointsOfInterest', 'photoUrls', 'sourceUrl', 'parkRules', 'travelTimeFromPeyrollesMinutes', 'travelBudget', 'randoBudget') as $field => $value) {
+                        if ($value !== null) {
+                            $data->$field = $value;
+                            $changed[] = $field;
+                        }
+                    }
+                    if (!$changed) {
+                        throw new \RuntimeException('Aucun champ à modifier : renseigne au moins un champ en plus de suggestionId.');
+                    }
+
+                    $dataRandos->setDataSuggestion($suggestion, $data);
+
+                    $slugger = new AsciiSlugger('fr');
+                    $duplicate = $suggestionRepository->findDuplicate($user, $suggestion, strtolower($slugger->slug((string) $suggestion->getName())->toString()));
+                    if ($duplicate !== null) {
+                        throw new \RuntimeException(sprintf('Modification refusée : elle ferait doublon avec « %s » (id %d).', $duplicate->getName(), $duplicate->getId()));
+                    }
+
+                    if (in_array('sourceUrl', $changed, true) && !$suggestion->getPhotoUrls() && ($photo = $photoImporter->importFromPage($suggestion->getSourceUrl()))) {
+                        $suggestion->setPhotoUrls([$photo]);
+                    }
+
+                    $suggestionRepository->save($suggestion, true);
+
+                    return ['id' => $suggestion->getId(), 'name' => $suggestion->getName(), 'updated' => $changed, 'photoCount' => count($suggestion->getPhotoUrls())];
+                },
+                name: 'update_suggestion',
+                description: 'Modifie une suggestion existante (id via list_suggestions) : seuls les champs fournis changent, les autres restent tels quels. '
+                    . 'Mêmes champs et unités que propose_rando (type 0=Randonnée/1=Bivouac, difficulty 0..3, latitude/longitude WGS84 du départ du sentier, budgets en euros). '
+                    . 'pointsOfInterest et photoUrls REMPLACENT la liste entière (renvoie la liste complète voulue). '
+                    . 'Un changement de sourceUrl sur une suggestion sans photo déclenche la récupération de l\'image principale de la page. '
+                    . 'Ne touche ni aux traces ni aux points de vue (set_suggestion_viewpoints). Un champ ne peut pas être vidé, seulement remplacé. Refusé si la modification crée un doublon.',
             )
             ->build();
 
