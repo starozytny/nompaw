@@ -15,6 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 #[Route('/intern/api/rando/suggestions', name: 'intern_api_rando_suggestions_')]
 class SuggestionController extends AbstractController
@@ -113,6 +114,24 @@ class SuggestionController extends AbstractController
         $traceRepository->remove($trace, true);
 
         return $apiResponse->apiJsonResponseSuccessful('ok');
+    }
+
+    /** Génère (une fois) le lien public de partage et le renvoie ; idempotent. */
+    #[Route('/{id}/share', name: 'share', options: ['expose' => true], requirements: ['id' => '\d+'], methods: 'POST')]
+    public function share(RaSuggestion $suggestion, RaSuggestionRepository $suggestionRepository, ApiResponse $apiResponse): Response
+    {
+        if ($suggestion->getAuthor() !== $this->getUser()) {
+            return $apiResponse->apiJsonResponseForbidden();
+        }
+
+        if (!$suggestion->getShareToken()) {
+            $suggestion->setShareToken(bin2hex(random_bytes(16)));
+            $suggestionRepository->save($suggestion, true);
+        }
+
+        return $apiResponse->apiJsonResponseCustom([
+            'url' => $this->generateUrl('app_suggestion_share', ['token' => $suggestion->getShareToken()], UrlGeneratorInterface::ABSOLUTE_URL),
+        ]);
     }
 
     #[Route('/{id}', name: 'delete', options: ['expose' => true], methods: 'DELETE')]

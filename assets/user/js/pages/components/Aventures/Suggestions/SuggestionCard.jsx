@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 
-import { MoreVertical, Pencil, Trash2, ChevronDown, Ruler, TrendingUp, Clock, Car, ExternalLink, X, Map as MapIcon } from 'lucide-react';
+import { MoreVertical, Pencil, Trash2, ChevronDown, Ruler, TrendingUp, Clock, Car, ExternalLink, X, Map as MapIcon, Share2 } from 'lucide-react';
 
+import Routing from '@publicFolder/bundles/fosjsrouting/js/router.min.js';
 import { Card, CardContent } from "@shadcnComponents/ui/card";
 import { Badge } from "@shadcnComponents/ui/badge";
 import { Button } from "@shadcnComponents/ui/button";
@@ -18,6 +19,17 @@ const DIFFICULTY_CLASS = {
 	2: 'bg-orange-100 text-orange-900',
 	3: 'bg-red-100 text-red-900',
 };
+
+async function copyShareLink (id) {
+	try {
+		const res = await fetch(Routing.generate('intern_api_rando_suggestions_share', { id }), { method: 'POST' });
+		const { url } = await res.json();
+		await navigator.clipboard.writeText(url);
+		alert('Lien de partage copié :\n' + url);
+	} catch (e) {
+		alert('Impossible de générer le lien de partage.');
+	}
+}
 
 const hm = (min) => min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
 
@@ -58,6 +70,9 @@ export function SuggestionCard ({ elem, onEdit, onDelete }) {
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end">
+					<DropdownMenuItem onClick={() => copyShareLink(elem.id)}>
+						<Share2 /> Partager
+					</DropdownMenuItem>
 					<DropdownMenuItem onClick={() => onEdit(elem)}>
 						<Pencil /> Modifier
 					</DropdownMenuItem>

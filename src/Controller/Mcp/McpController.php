@@ -218,6 +218,7 @@ class McpController extends AbstractController
                         'longitude' => $s->getLongitude(),
                         'sourceUrl' => $s->getSourceUrl(),
                         'traces' => $s->getTraces()->map(fn (RaSuggestionTrace $t) => $t->getName())->getValues(),
+                        'viewpoints' => count($s->getViewpoints()),
                     ], $suggestionRepository->findAllByUser($user));
                 },
                 name: 'list_suggestions',
@@ -247,6 +248,67 @@ class McpController extends AbstractController
                     . 'Fournis soit gpxUrl (lien direct vers un fichier .gpx public, téléchargé par le serveur), soit gpxContent (le texte XML du GPX). '
                     . 'Appelle plusieurs fois pour proposer plusieurs variantes de parcours (nom explicite, ex. « Boucle classique », « Variante par la crête »). '
                     . 'Le fichier doit être un vrai GPX (balises trkpt/rtept avec lat/lon, idéalement <ele>) : n\'invente jamais de coordonnées.',
+            )
+            ->addTool(
+                function (int $suggestionId, string $trace, ?float $everyKm = null) use ($gpxService, $suggestionRepository, $user): array {
+                    $suggestion = $this->ownedSuggestion($suggestionId, $user, $suggestionRepository);
+                    $t = $this->traceByName($suggestion, $trace);
+                    $max = $everyKm !== null && $everyKm > 0 && $t->getDistanceKm() ? (int) min(150, max(10, ceil($t->getDistanceKm() / $everyKm) + 1)) : 60;
+
+                    return [
+                        'trace' => $t->getName(),
+                        'distanceKm' => $t->getDistanceKm(),
+                        'elevationGainM' => $t->getElevationGainM(),
+                        'altitudeMaxM' => $t->getAltitudeMaxM(),
+                        'points' => $gpxService->sample($t, $max),
+                    ];
+                },
+                name: 'get_suggestion_trace_points',
+                description: 'Renvoie le tracé réel d\'une trace d\'une suggestion sous forme de points échantillonnés {km depuis le départ, lat, lon, ele en m}. '
+                    . 'À appeler AVANT set_suggestion_viewpoints pour situer chaque point de vue sur le vrai parcours : le km et l\'altitude d\'un point de vue doivent venir de ces points, pas d\'une estimation. '
+                    . 'trace = nom exact de la trace (voir list_suggestions). everyKm = pas souhaité entre deux points (défaut ~60 points).',
+            )
+            ->addTool(
+                function (int $suggestionId, array $viewpoints) use ($suggestionRepository, $user): array {
+                    $suggestion = $this->ownedSuggestion($suggestionId, $user, $suggestionRepository);
+                    if (count($viewpoints) > 12) {
+                        throw new \RuntimeException('12 points de vue maximum.');
+                    }
+
+                    $clean = [];
+                    foreach (array_values($viewpoints) as $i => $v) {
+                        $v = (array) $v;
+                        $title = trim((string) ($v['title'] ?? ''));
+                        $text = trim((string) ($v['text'] ?? ''));
+                        if ($title === '' || $text === '') {
+                            throw new \RuntimeException("Point de vue #$i : title et text sont obligatoires.");
+                        }
+
+                        $traceName = isset($v['trace']) && trim((string) $v['trace']) !== '' ? $this->traceByName($suggestion, (string) $v['trace'])->getName() : null;
+                        $km = isset($v['km']) && is_numeric($v['km']) ? round((float) $v['km'], 1) : null;
+                        if ($km !== null) {
+                            if ($traceName === null) {
+                                throw new \RuntimeException("Point de vue « $title » : km demande aussi trace (le km se compte sur une trace précise).");
+                            }
+                            $dist = $this->traceByName($suggestion, $traceName)->getDistanceKm();
+                            if ($km < 0 || ($dist !== null && $km > $dist + 0.2)) {
+                                throw new \RuntimeException("Point de vue « $title » : km $km hors de la trace « $traceName » ({$dist} km).");
+                            }
+                        }
+
+                        $clean[] = ['title' => mb_substr($title, 0, 120), 'text' => mb_substr($text, 0, 800), 'trace' => $traceName, 'km' => $km];
+                    }
+
+                    $suggestionRepository->save($suggestion->setViewpoints($clean), true);
+
+                    return ['id' => $suggestion->getId(), 'viewpoints' => count($clean)];
+                },
+                name: 'set_suggestion_viewpoints',
+                description: 'Remplace les points de vue / moments forts affichés sur la page de partage d\'une suggestion. '
+                    . 'viewpoints = liste de {title, text (2-3 phrases qui donnent envie), trace (nom exact d\'une trace, ou omis si le point se voit sur toutes les traces), km (position sur cette trace, nombre)}. '
+                    . 'RÈGLE D\'EXACTITUDE : n\'affirme un point de vue que s\'il est vérifiable. Appelle d\'abord get_suggestion_trace_points sur chaque trace et ne retiens que les points de vue que le tracé traverse ou longe réellement (km/altitude/coordonnées cohérents). '
+                    . 'Un point visible seulement sur une variante doit porter le nom de cette trace ; ce qui est commun à tous les parcours n\'a pas de trace. Si tu n\'es pas sûr, n\'écris pas le point. '
+                    . 'Le serveur refuse une trace inconnue ou un km hors de la trace.',
             )
             ->addTool(
                 function (
@@ -332,6 +394,27 @@ class McpController extends AbstractController
         $psrResponse = $server->run($transport);
 
         return (new HttpFoundationFactory())->createResponse($psrResponse);
+    }
+
+    private function ownedSuggestion(int $id, User $user, RaSuggestionRepository $repository): RaSuggestion
+    {
+        $suggestion = $repository->find($id);
+        if ($suggestion === null || $suggestion->getAuthor() !== $user) {
+            throw new \RuntimeException("Suggestion $id introuvable.");
+        }
+
+        return $suggestion;
+    }
+
+    private function traceByName(RaSuggestion $suggestion, string $name): RaSuggestionTrace
+    {
+        foreach ($suggestion->getTraces() as $t) {
+            if (mb_strtolower(trim((string) $t->getName())) === mb_strtolower(trim($name))) {
+                return $t;
+            }
+        }
+
+        throw new \RuntimeException(sprintf('Trace « %s » introuvable. Traces de cette suggestion : %s.', $name, implode(' ; ', $suggestion->getTraces()->map(fn (RaSuggestionTrace $t) => $t->getName())->getValues()) ?: 'aucune'));
     }
 
     private function ownedTrade(int $id, User $user, CrTradeRepository $repository): CrTrade
