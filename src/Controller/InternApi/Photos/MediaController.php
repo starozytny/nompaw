@@ -3,6 +3,7 @@
 namespace App\Controller\InternApi\Photos;
 
 use App\Entity\Main\User;
+use App\Entity\Photo\PhAlbum;
 use App\Entity\Photo\PhMedia;
 use App\Repository\Main\UserRepository;
 use App\Repository\Photo\PhAlbumRepository;
@@ -51,8 +52,7 @@ class MediaController extends AbstractController
         // la photothèque à chaque requête, pour un contenu identique déjà en mémoire côté client.
         $allMediaData = null;
         if ($page === 1) {
-            $allMedia = $repository->findFiltered($author, $album);
-            $allMediaData = json_decode($serializer->serialize($allMedia, 'json', ['groups' => PhMedia::LIST]));
+            $allMediaData = $this->lightList($repository, $userRepository, $shareLinkRepository, $serializer, $author, $album);
         }
 
         return $apiResponse->apiJsonResponseCustom([
@@ -64,12 +64,41 @@ class MediaController extends AbstractController
         ]);
     }
 
+    /** Liste complète au format de PhMedia::LIST mais sans hydrater d'entités PhMedia (voir findFilteredLight). */
+    private function lightList(PhMediaRepository $repository, UserRepository $userRepository,
+                               PhShareLinkRepository $shareLinkRepository, SerializerInterface $serializer,
+                               ?User $author, ?PhAlbum $album): array
+    {
+        $rows = $repository->findFilteredLight($author, $album);
+
+        $authors = [];
+        foreach ($userRepository->findBy(['id' => array_unique(array_column($rows, 'authorId'))]) as $u) {
+            $authors[$u->getId()] = json_decode($serializer->serialize($u, 'json', ['groups' => PhMedia::LIST]));
+        }
+
+        $sharedUntil = $shareLinkRepository->findActiveIndexedByMediaIds(array_column($rows, 'id'));
+
+        return array_map(fn (array $r) => [
+            'id' => $r['id'],
+            'file' => $r['file'],
+            'type' => $r['type'],
+            'poster' => $r['type'] === 1 && $r['thumbs'] !== $r['file'],
+            'fileSize' => $r['fileSize'],
+            'takenAt' => $r['takenAt']?->format('c'),
+            'createdAt' => $r['createdAt']->format('c'),
+            'author' => $authors[$r['authorId']] ?? null,
+            'album' => $r['albumId'] ? ['id' => $r['albumId'], 'name' => $r['albumName']] : null,
+            'sharedUntil' => isset($sharedUntil[$r['id']]) ? $sharedUntil[$r['id']]->format('c') : null,
+        ], $rows);
+    }
+
     /**
      * @param array<int, \DateTime> $sharedUntil [mediaId => expiresAt]
      */
     private function applySharedUntil(array $items, array $sharedUntil): void
     {
         foreach ($items as $item) {
+            $item->poster = $item->type === 1 && $item->thumbsFile !== $item->fileFile;
             $item->sharedUntil = isset($sharedUntil[$item->id]) ? $sharedUntil[$item->id]->format('c') : null;
         }
     }
@@ -174,12 +203,18 @@ class MediaController extends AbstractController
                     $media->setType(99);
                 }
 
+                $poster = $media->getType() === 1 ? $this->videoPoster($fileUploaded, $media->getFile()) : null;
+
                 [$filenameThumbs, $filenameLightbox] = $fileUploader->thumbsAndLightbox($media->getFile(), PhMedia::FOLDER, PhMedia::FOLDER_THUMBS, PhMedia::FOLDER_LIGHTBOX);
 
                 $media
                     ->setThumbs($filenameThumbs)
                     ->setLightbox($filenameLightbox)
                 ;
+
+                if ($poster) {
+                    $media->setThumbs($poster);
+                }
 
                 $mediaRepository->save($media);
             }
@@ -188,6 +223,27 @@ class MediaController extends AbstractController
         }
 
         return $apiResponse->apiJsonResponseSuccessful('ok');
+    }
+
+    /**
+     * Affiche (image fixe) d'une vidéo, pour que la grille n'ait plus à charger chaque vidéo en
+     * <video preload="metadata">. Nécessite ffmpeg ; sans lui (ou en cas d'échec) retourne null et
+     * la grille retombe sur le comportement précédent.
+     */
+    private function videoPoster(string $videoPath, string $videoName): ?string
+    {
+        $name = pathinfo($videoName, PATHINFO_FILENAME) . '.webp';
+        $dir = $this->getParameter('private_directory') . PhMedia::FOLDER_THUMBS;
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $out = $dir . '/' . $name;
+        // -ss avant -i : saut rapide sans décoder toute la vidéo (important en mutualisé).
+        @exec(sprintf('ffmpeg -y -loglevel error -ss 1 -i %s -frames:v 1 -vf scale=-2:435 %s 2>&1',
+            escapeshellarg($videoPath), escapeshellarg($out)), $o, $code);
+
+        return $code === 0 && is_file($out) ? $name : null;
     }
 
     #[Route('/media/{id}/album', name: 'assign_album', options: ['expose' => true], methods: 'PUT')]
@@ -320,9 +376,11 @@ class MediaController extends AbstractController
     }
 
     #[Route('/src/thumbs/{id}', name: 'thumbs_src', options: ['expose' => true], methods: 'GET')]
-    public function getThumbs(PhMedia $obj): Response
+    public function getThumbs(PhMedia $obj, FileUploader $fileUploader): Response
     {
-        return $this->file($this->getParameter('private_directory') . $obj->getThumbsFile());
+        // Contenu immuable pour un id donné : cache navigateur d'un an (sinon le listener de session
+        // force "no-cache" et chaque vignette repasse par PHP à chaque visite — coûteux en mutualisé).
+        return $fileUploader->cachedImage($this->getParameter('private_directory') . $obj->getThumbsFile(), 31536000);
     }
 
     #[Route('/src/file/{id}', name: 'file_src', options: ['expose' => true], methods: 'GET')]
@@ -332,8 +390,8 @@ class MediaController extends AbstractController
     }
 
     #[Route('/src/file-hd/{id}', name: 'file_hd_src', options: ['expose' => true], methods: 'GET')]
-    public function getFileHD(PhMedia $obj): Response
+    public function getFileHD(PhMedia $obj, FileUploader $fileUploader): Response
     {
-        return $this->file($this->getParameter('private_directory') . $obj->getLightboxFile());
+        return $fileUploader->cachedImage($this->getParameter('private_directory') . $obj->getLightboxFile(), 31536000);
     }
 }

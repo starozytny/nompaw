@@ -51,6 +51,23 @@ class PhMediaRepository extends ServiceEntityRepository
         return $this->filteredQueryBuilder($author, $album)->getQuery()->getResult();
     }
 
+    /**
+     * Version allégée de findFiltered() : lignes scalaires (aucune entité hydratée) avec seulement ce que
+     * le front lit dans la liste complète (timeline, saut de date, lightbox).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findFilteredLight(?User $author, ?PhAlbum $album): array
+    {
+        return $this->filteredQueryBuilder($author, $album)
+            ->select('m.id', 'm.file', 'm.thumbs', 'm.type', 'm.fileSize', 'm.takenAt', 'm.createdAt',
+                'IDENTITY(m.author) AS authorId', 'a.id AS albumId', 'a.name AS albumName')
+            ->leftJoin('m.album', 'a')
+            ->getQuery()
+            ->getArrayResult()
+        ;
+    }
+
     public function findFilteredPage(?User $author, ?PhAlbum $album, int $offset, int $limit): array
     {
         return $this->filteredQueryBuilder($author, $album)

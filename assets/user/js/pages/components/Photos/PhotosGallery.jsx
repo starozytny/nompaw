@@ -18,7 +18,7 @@ import { enqueueFiles, getAllQueued, dequeue as dequeueUpload } from "./uploadQu
 import {
 	ChevronLeft, ChevronRight, Image, Download, Trash2, Plus, Check,
 	CheckSquare, Square, Folder, Loader2, Play, Share2, X, HardDrive,
-	Pencil, Calendar, MapPin, Copy, Link2,
+	Pencil, Calendar, MapPin, Copy, Link2, Info,
 } from "lucide-react";
 
 const URL_FETCH_MEDIA = "intern_api_photos_media_fetch";
@@ -393,6 +393,16 @@ export class PhotosGallery extends Component {
 			} else {
 				newSelected.add(id);
 			}
+			return { selected: newSelected };
+		});
+	}
+
+	// Bascule la sélection d'un groupe (un mois) : tout sélectionner, ou tout désélectionner s'il l'est déjà.
+	handleSelectMany = (ids) => {
+		this.setState(prevState => {
+			const newSelected = new Set(prevState.selected);
+			const allIn = ids.every(id => newSelected.has(id));
+			ids.forEach(id => allIn ? newSelected.delete(id) : newSelected.add(id));
 			return { selected: newSelected };
 		});
 	}
@@ -1060,7 +1070,7 @@ export class PhotosGallery extends Component {
 						) : (
 							<LazyLoadingGalleryWithPlaceholder currentMedia={currentMedia}
 															   onModal={this.handleModal}
-															   onSelect={this.handleSelect} onLightbox={this.handleLightbox}
+															   onSelect={this.handleSelect} onSelectMany={this.handleSelectMany} onLightbox={this.handleLightbox}
 															   selected={selected} userId={userId} isAdmin={isAdmin}
 															   showCoverAction={view === 'albumDetail' && selectedAlbum
 																   && (String(selectedAlbum.author?.id) === String(userId) || isAdmin)}
@@ -1471,7 +1481,7 @@ function GridSkeleton ({ count = 24 }) {
 
 const LONG_PRESS_DURATION = 450;
 
-function LazyLoadingGalleryWithPlaceholder ({ currentMedia, onModal, onSelect, onLightbox, selected, userId, isAdmin, showCoverAction, onSetCover }) {
+function LazyLoadingGalleryWithPlaceholder ({ currentMedia, onModal, onSelect, onSelectMany, onLightbox, selected, userId, isAdmin, showCoverAction, onSetCover }) {
 	const [loaded, setLoaded] = useState(new Set());
 	const [error, setError] = useState(new Set());
 	const [hoveredMedium, setHoveredMedium] = useState(null);
@@ -1547,7 +1557,7 @@ function LazyLoadingGalleryWithPlaceholder ({ currentMedia, onModal, onSelect, o
 
 			return <React.Fragment key={elem.id}>
 				{showMonthDivider && (
-					<div id={`month-${monthKey}`} className={`col-span-full ${index === 0 ? '' : (showYearDivider ? 'pt-8' : 'pt-4')} pb-2`}>
+					<div id={`month-${monthKey}`} className={`col-span-full sticky top-14 z-10 bg-gray-900/95 ${index === 0 ? '' : (showYearDivider ? 'pt-8' : 'pt-4')} pb-2`}>
 						{showYearDivider ? (
 							<div className={`flex items-baseline gap-3 ${index === 0 ? '' : 'border-t border-gray-700 pt-4'}`}>
 								<h2 className="text-2xl font-extrabold text-white">{yearOf(monthKey)}</h2>
@@ -1559,6 +1569,11 @@ function LazyLoadingGalleryWithPlaceholder ({ currentMedia, onModal, onSelect, o
 								{monthNameOnly(monthKey)}
 							</h3>
 						)}
+						<button type="button" aria-label="Sélectionner ce mois"
+								className="absolute right-0 bottom-2 w-6 h-6 rounded-full ring-1 ring-gray-500 text-gray-400 hover:text-white hover:ring-white flex items-center justify-center"
+								onClick={() => onSelectMany(currentMedia.filter(m => monthKeyOf(m) === monthKey).map(m => m.id))}>
+							<Check size={14} />
+						</button>
 					</div>
 				)}
 				<div className={`relative cursor-pointer flex items-center justify-center aspect-square group gallery-item overflow-hidden rounded-md select-none transition-colors ${
@@ -1576,7 +1591,7 @@ function LazyLoadingGalleryWithPlaceholder ({ currentMedia, onModal, onSelect, o
 						onTouchMove={handlePressEnd}
 						onTouchCancel={handlePressEnd}
 			>
-				{elem.type !== 1 && showPlaceholder && (
+				{(elem.type !== 1 || elem.poster) && showPlaceholder && (
 					<div className="w-full h-full bg-gray-800 flex items-center justify-center absolute top-0 left-0 z-10">
 						<Loader2 size={16} className="text-gray-500 animate-spin" />
 					</div>
@@ -1646,7 +1661,7 @@ function LazyLoadingGalleryWithPlaceholder ({ currentMedia, onModal, onSelect, o
 					</div>
 				</div>
 
-				{elem.type === 1 ? (
+				{elem.type === 1 && !elem.poster ? (
 					<>
 						<video className={`w-full h-full object-cover pointer-events-none transition-transform duration-150 ${isSelected ? 'scale-[0.92] rounded-lg' : ''}`} preload="metadata" muted>
 							<source src={Routing.generate(URL_GET_FILE_SRC, { id: elem.id })} />
@@ -1669,6 +1684,7 @@ function LazyLoadingGalleryWithPlaceholder ({ currentMedia, onModal, onSelect, o
 						onError={() => handleImageError(elem.id)}
 					/>
 				)}
+				{elem.type === 1 && elem.poster && <Play size={20} className="absolute bottom-2 left-2 text-white drop-shadow z-10" fill="white" />}
 
 				{elem.sharedUntil && (
 					<div className="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center text-white" title={`Partagé jusqu'au ${Sanitaze.toFormatDate(elem.sharedUntil, 'D MMMM YYYY')}`}>
@@ -1693,6 +1709,9 @@ class LightboxContent extends Component {
 			startX: 0,
 			currentTranslate: 0,
 			showAlbumPicker: false,
+			showInfo: false,
+			startY: 0,
+			translateY: 0,
 		}
 
 		this.gallery = React.createRef();
@@ -1714,7 +1733,7 @@ class LightboxContent extends Component {
 	};
 
 	handleTouchStart = (e) => {
-		this.setState({ isDragging: true, startX: e.targetTouches[0].clientX })
+		this.setState({ isDragging: true, startX: e.targetTouches[0].clientX, startY: e.targetTouches[0].clientY, translateY: 0 })
 	};
 
 	handleMouseMove = (e) => {
@@ -1728,7 +1747,16 @@ class LightboxContent extends Component {
 		const { isDragging, startX } = this.state;
 
 		if (!isDragging) return;
-		this.setState({ currentTranslate: e.touches[0].clientX - startX })
+		const dx = e.touches[0].clientX - startX;
+		const dy = e.touches[0].clientY - this.state.startY;
+
+		// Geste majoritairement vertical vers le bas : on déplace la photo (fermeture façon Google Photos)
+		// plutôt que de naviguer.
+		if (dy > 0 && Math.abs(dy) > Math.abs(dx)) {
+			this.setState({ translateY: dy, currentTranslate: 0 });
+		} else {
+			this.setState({ currentTranslate: dx, translateY: 0 });
+		}
 	};
 
 	handleMouseUp = () => {
@@ -1737,8 +1765,16 @@ class LightboxContent extends Component {
 		this.handleSwipeEnd();
 	};
 
-	handleTouchEnd = () => {
+	handleTouchEnd = (e) => {
 		this.setState({ isDragging: false })
+
+		if (this.state.translateY > 120) {
+			this.setState({ translateY: 0 });
+			this.handleCloseModal({ preventDefault () {} });
+			return;
+		}
+
+		this.setState({ translateY: 0 });
 		this.handleSwipeEnd();
 	};
 
@@ -1747,6 +1783,10 @@ class LightboxContent extends Component {
 		const { elem } = this.state;
 
 		onShareMedia(elem.id);
+	}
+
+	toggleInfo = () => {
+		this.setState(prev => ({ showInfo: !prev.showInfo }));
 	}
 
 	toggleAlbumPicker = () => {
@@ -1823,7 +1863,7 @@ class LightboxContent extends Component {
 
 	render () {
 		const { images, userId, isAdmin, albums = [], onDelete, onSetCover } = this.props;
-		const { actualRank, elem, currentTranslate, showAlbumPicker } = this.state;
+		const { actualRank, elem, currentTranslate, showAlbumPicker, showInfo, translateY } = this.state;
 
 		if(!elem){
 			return;
@@ -1832,6 +1872,7 @@ class LightboxContent extends Component {
 		const canDelete = onDelete && (String(elem.author?.id) === String(userId) || isAdmin);
 
 		return <div className="w-full h-full"
+					style={translateY ? { transform: `translateY(${translateY}px)`, opacity: Math.max(0.3, 1 - translateY / 400) } : undefined}
 					onMouseDown={this.handleMouseDown}
 					onMouseMove={this.handleMouseMove}
 					onMouseUp={this.handleMouseUp}
@@ -1857,6 +1898,10 @@ class LightboxContent extends Component {
 				<button className="flex flex-col items-center gap-1 text-xs text-gray-300 hover:text-white" onClick={this.handleShare}>
 					<Share2 size={20} />
 					Partager
+				</button>
+				<button className={`flex flex-col items-center gap-1 text-xs hover:text-white ${showInfo ? 'text-blue-400' : 'text-gray-300'}`} onClick={this.toggleInfo}>
+					<Info size={20} />
+					Infos
 				</button>
 				<a className="flex flex-col items-center gap-1 text-xs text-gray-300 hover:text-white" href={Routing.generate(URL_DOWNLOAD_MEDIUM, { id: elem.id })} download>
 					<Download size={20} />
@@ -1898,6 +1943,17 @@ class LightboxContent extends Component {
 					</button>
 				)}
 			</div>
+
+			{showInfo && (
+				<div className="fixed z-30 bottom-24 left-1/2 -translate-x-1/2 w-72 max-w-[90vw] bg-gray-800 text-gray-200 rounded-lg shadow-lg p-4 text-sm space-y-1"
+					 onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
+					{elem.takenAt && <div className="flex items-center gap-2"><Calendar size={14} className="text-gray-400" />{new Date(elem.takenAt).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}</div>}
+					{elem.author && <div>Par {elem.author.displayName}</div>}
+					{elem.file && <div className="text-gray-400 break-all">{elem.file}</div>}
+					{elem.fileSize > 0 && <div className="text-gray-400">{elem.fileSize > 1048576 ? (elem.fileSize / 1048576).toFixed(1) + ' Mo' : Math.round(elem.fileSize / 1024) + ' Ko'}</div>}
+					{elem.album && <div className="flex items-center gap-2"><Folder size={14} className="text-gray-400" />{elem.album.name}</div>}
+				</div>
+			)}
 
 			<div className="flex justify-center items-center w-full h-full">
 				<div className="cursor-pointer fixed group top-0 h-[calc(100%-65px)] md:top-[97px] md:h-full left-0 flex items-center justify-center p-4 md:p-8 z-20 text-white"
