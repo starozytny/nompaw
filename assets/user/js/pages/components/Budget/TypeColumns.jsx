@@ -2,7 +2,7 @@ import React from 'react';
 
 const TYPE_LABELS = ['Dépenses', 'Revenus', 'Économies'];
 const TYPE_ICONS = ['minus', 'add', 'time'];
-const TYPE_COLOR = ['var(--cat-expense)', 'var(--cat-income)', 'var(--cat-saving)'];
+const TYPE_COLOR = ['var(--cat-expense-text)', 'var(--cat-income-text)', 'var(--cat-saving)'];
 const TYPE_SOFT = ['var(--cat-expense-soft)', 'var(--cat-income-soft)', 'var(--cat-saving-soft)'];
 
 // Groups items by their `type` (0 Dépense / 1 Revenu / 2 Économie) into three columns,

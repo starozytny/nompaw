@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { RecurrentFormulaire } from "@userPages/Budget/Reccurences/RecurrentForm";
 import { TypeColumns } from "@userPages/Budget/TypeColumns";
 
-const TYPE_COLOR = ['var(--cat-expense)', 'var(--cat-income)', 'var(--cat-saving)'];
+const TYPE_COLOR = ['var(--cat-expense-text)', 'var(--cat-income-text)', 'var(--cat-saving)'];
 const URL_LIST = "intern_api_budget_recurrences_list";
 const URL_DELETE = "intern_api_budget_recurrences_delete";
 
